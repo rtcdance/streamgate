@@ -17,12 +17,12 @@ StreamGate ships in **two modes** that share the same infrastructure. Pick one â
 | Mode | Frontend (H5 demo) | API | Container count | Boot time |
 |------|--------------------|-----|-----------------|-----------|
 | **Monolith** (default for dev) | `http://localhost:18000/demo/` | `http://localhost:18080` | 7 | ~30 s |
-| **Microservices** (default for prod) | `http://localhost:18001/demo/` | `http://localhost:28080` | 15 | ~2 min |
+| **Microservices** (default for prod) | `http://localhost:18001/demo/` | `http://localhost:28080` | 16 | ~2 min |
 
 ```bash
 # From the repo root
 make deploy-monolith          # 7 containers, ~30s
-make deploy-microservices     # 15 containers, ~2min
+make deploy-microservices     # 16 containers, ~2min
 make deploy-status            # Check what is up
 make deploy-teardown          # Stop everything
 ```

@@ -1,7 +1,5 @@
 # StreamGate Production Runbook
 
-> For incident severity definitions (SEV-1~4), see `docs/operations/operational-excellence.md`.
-
 ## Index
 
 1. [PostgreSQL Recovery](#1-postgresql-recovery)
@@ -85,7 +83,7 @@ kubectl exec -n production deploy/postgresql -- psql -c "
 ```
 
 ### Escalation
-If disk corruption is suspected → restore from WAL archive backup (see `docs/operations/backup.md`). Estimated RTO: 30min with WAL, 4h from full backup.
+If disk corruption is suspected → restore from the last PostgreSQL dump (`pg_dump` / `make migrate-reset` in dev). No WAL archiving is configured, so RTO equals dump age plus restore time.
 
 ---
 
@@ -162,9 +160,9 @@ curl -s -X POST https://eth-mainnet.g.alchemy.com/v2/YOUR_KEY \
 - Cache entries are bound to `BlockNumber + BlockHash`. If the underlying chain advances
   while RPC is down, cached entries become stale.
 - **Do not lower the block tag from `safe` to `latest`** to improve RPC responsiveness.
-  This trades correctness for latency — see `pkg/web3/nft.go` for details.
-- Cost: Each `eth_call` costs ~0.00001 ETH at current gas prices. A spike in failover
-  alerts may indicate an expensive loop, not just a connectivity issue.
+  This trades correctness for latency — see `pkg/web3/nft/verifier.go` for details.
+- Cost: `eth_call` is a read-only RPC and spends no gas; the cost is latency and
+  provider rate limits. A failover spike may indicate a retry loop, not a chain issue.
 
 ---
 
@@ -339,7 +337,7 @@ kubectl patch deploy/<name> -n production -p '{
 ## 6. High Latency Degradation
 
 ### Symptoms
-- SLO thresholds breached (see [slo.md](slo.md)) — no automatic alerting is wired
+- Latency thresholds breached (P99 > 2000ms in `/metrics`) — no automatic alerting is wired
 - User reports slow page loads or video buffering
 - `/metrics` histogram shows P99 above 2000ms
 
@@ -409,7 +407,7 @@ curl -s http://localhost:8080/metrics | grep streamgate_rpc_latency_seconds
 
 - **Users affected**: [count or percentage]
 - **Requests failed**: [count]
-- **Error budget consumed**: [% — see docs/operations/slo.md]
+- **Error budget consumed**: [% of the monthly 0.1% availability budget]
 - **RPC costs incurred**: [estimated cost]
 
 ## Action Items

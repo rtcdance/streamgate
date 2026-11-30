@@ -204,7 +204,7 @@ func getEnv(key, defaultValue string) string {
 ### 2. Ethereum Integration Tests
 
 ```go
-// test/integration/ethereum_test.go
+// Example: Ethereum integration test (illustrative snippet)
 package integration
 
 import (
@@ -302,7 +302,7 @@ func TestEthereumRPCFailover(t *testing.T) {
 ### 3. Solana Integration Tests
 
 ```go
-// test/integration/solana_test.go
+// Example: Solana integration test (illustrative snippet)
 package integration
 
 func TestSolanaNFTVerification(t *testing.T) {
@@ -335,7 +335,7 @@ func TestSolanaNFTVerification(t *testing.T) {
 ### 1. Complete Flow Tests
 
 ```go
-// test/e2e/content_access_test.go
+// Example: end-to-end access test (illustrative snippet)
 package e2e
 
 func TestContentAccessWithNFT(t *testing.T) {
@@ -416,7 +416,7 @@ func TestContentAccessWithoutNFT(t *testing.T) {
 ### 2. Performance Tests
 
 ```go
-// test/performance/nft_verification_test.go
+// Example: NFT verification benchmark (illustrative snippet)
 package performance
 
 func BenchmarkNFTVerification(b *testing.B) {

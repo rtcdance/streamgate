@@ -54,7 +54,7 @@ make k8s-deploy            # also: k8s-status
 
 # Docker acceptance (evidence, not host builds)
 make verify-docker         # all stages (needs a clean tree); single stage: VERIFY_STAGE=unit make verify-docker
-make fullchain-test        # 71-check acceptance against the running stack
+make fullchain-test        # full-chain acceptance against the running stack
 
 # Contracts (Foundry)
 make contracts-test        # also: contracts-build, contracts-deploy-anvil
@@ -148,6 +148,7 @@ Fullchain stack (prebuilt Linux binaries, host ports, demo seeding, `GRPC_TARGET
 4. **`safe`/`finalized` block tags, never `latest`** — a reorg must not grant access.
 5. **The gate fails closed** — no rules → `403`, resolver error → `500`, gate disabled → `503`.
 6. **Playback tokens are wallet-bound capabilities**, carrying an explicit `token_type` claim and minted only after the gate passes. HLS.js cannot send `Authorization` on media requests, so the token travels in the query string — middleware validates it cryptographically; its mere presence never grants access.
+7. **Contract wallets (ERC-1271) are classified, never guessed** — the server picks the chain, pins code + signature checks to one `safe` block and rechecks that block's hash; a failed contract check never falls back to EOA. Contract sessions use a lease ≤60s (absolute lifetime ≤2h) and refresh compares epoch/JTI/proof-version atomically in Redis, so a capability never outlives the access token that minted it.
 
 ## For agents
 
@@ -159,13 +160,15 @@ then the core execution path below.
 `.claudeignore` is the single source of truth for what not to read. Don't restate that list here — duplicating it is what makes the two files disagree. Also skip `Makefile` and `README.md`: every command you need is above, and `README.md` is written for human visitors.
 
 ### Core execution path
-These 10 files explain auth → gate → stream. Read them first, then grep for specifics.
+These 12 files explain auth → gate → stream. Read them first, then grep for specifics.
 
 ```
 cmd/monolith/streamgate/main.go         entry point, plugin loading
 pkg/plugins/auth/plugin.go              auth plugin → route registration
-pkg/service/auth_wallet.go              wallet sign-in, playback tokens
-pkg/web3/signature/                     EIP-191 / EIP-712 / SIWE verification
+pkg/service/auth_wallet.go              wallet sign-in (EOA), playback tokens
+pkg/service/auth_contract_wallet.go     contract-wallet (ERC-1271) session flow, lease
+pkg/storage/wallet_session.go           session epoch / JTI / proof-version compare in Redis
+pkg/web3/signature/                     EIP-191 / EIP-712 / SIWE / EIP-1271 verification
 pkg/middleware/nft_gate.go              NFT gate (fail-closed), rule resolution
 pkg/middleware/playback_token_auth.go   validates playback_token ahead of JWT
 pkg/web3/nft/verifier.go                ownership check, ERC-165 detection
@@ -188,7 +191,8 @@ Ops behind JWT (SG-14):
   GET  /circuit-breakers   GET /docs/openapi.yaml   (/debug/pprof/* only when debug + metrics token)
 
 Streaming group — chain [PlaybackTokenAuth, JWT, NFTGate]
-(routes.go: streamGroup :68, playbackAuth :69, JWT :72, NFTGate :227, routes :235-236):
+(routes.go: playbackAuth :106, streamGroup :125, JWT :128-129, NFTGate :380;
+streaming routes registered via RegisterStreamingSegmentRoute / RegisterStreamingRoutes :388-389):
   GET  /api/v1/streaming/:id/segment/:num     requires a validated playback_token — NOT public
   GET  /api/v1/streaming/:id/manifest.m3u8
 
@@ -199,8 +203,9 @@ JWT-protected:
   GET /api/v1/upload/{list,:id/status,:id/download-url}
   /api/v1/content{/,/:id}   PUT + DELETE /api/v1/content/:id
   /api/v1/transcode/{submit,cancel/:id,status/:id,tasks,profiles}
-  /api/v1/categories{/:id}   /api/v1/gating-rules{/:id}
-  /api/v1/playback/{stats,events}
+  /api/v1/categories{/:id}   POST /api/v1/categories/:id/content binding (see category_handlers.go)
+  /api/v1/content/:id/gating-rules   PUT + DELETE /api/v1/gating-rules/:ruleId
+  POST /api/v1/stats/playback   GET /api/v1/content/:id/stats   GET /api/v1/stats/top
 ```
 
 ### Workflow

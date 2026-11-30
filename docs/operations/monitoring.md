@@ -48,7 +48,7 @@ Every HTTP-exposed service has 4 standard endpoints. None of them feed into a mo
 
 | Endpoint | Route location | Behavior |
 |---|---|---|
-| `/health` | `pkg/gateway/routes.go:91-183` | Returns 200 if the process is running. No dependency checks. |
+| `/health` | `pkg/gateway/routes.go:222` | Returns 200 if the process is running. No dependency checks. |
 | `/ready` | Same file | Returns 200 if all dependencies (DB, Redis, MinIO, NATS, chain RPC) are reachable. Returns 503 otherwise. |
 | `/health/live` | Same file | Kubernetes liveness probe. Returns 200 if the Goroutine pool is healthy. |
 | `/metrics` | Same file | Prometheus text format via `promhttp.Handler()`. Exposes Go runtime metrics + custom RED metrics. |

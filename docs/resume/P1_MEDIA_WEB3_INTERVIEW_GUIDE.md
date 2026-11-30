@@ -74,7 +74,7 @@ Relevant code:
 
 - `/Users/mingo/Applications/workspace/web3/project/streamgate/pkg/web3/chain.go`
 - `/Users/mingo/Applications/workspace/web3/project/streamgate/pkg/service/web3.go`
-- `/Users/mingo/Applications/workspace/web3/project/streamgate/pkg/plugins/api/auth_nft.go`
+- `/Users/mingo/Applications/workspace/web3/project/streamgate/pkg/gateway/nft_handlers.go`
 
 ### Phase 3: Protected media delivery
 
@@ -91,7 +91,7 @@ Why it matters:
 
 Relevant code:
 
-- `/Users/mingo/Applications/workspace/web3/project/streamgate/pkg/plugins/api/streaming_auth.go`
+- `/Users/mingo/Applications/workspace/web3/project/streamgate/pkg/middleware/nft_gate.go`
 - `/Users/mingo/Applications/workspace/web3/project/streamgate/cmd/microservices/api-gateway/main.go`
 
 ### Phase 4: Media backend execution

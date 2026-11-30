@@ -1,74 +1,31 @@
-# Service Level Objectives
+# Service Level Targets
 
-This document defines the formal SLOs, error budget policy, and burn-rate alerting
-for the StreamGate platform. It follows the Google SRE Workbook methodology.
+StreamGate runs as a single-operator portfolio deployment, not a staffed service.
+These are **targets verified manually**, not SLOs backed by automated measurement:
+no Prometheus scraping, no paging and no error-budget automation is wired
+(the alert-rule files under `config/alerts/` are retained but nothing evaluates them).
 
-## SLO Table
+## Targets
 
-| Service | Indicator | Target | Window | Measurement |
-|---------|-----------|--------|--------|-------------|
-| API Gateway | Request Availability | **99.9%** | 30d rolling | `(1 - 5xx / total) * 100` |
-| API Gateway | P99 Latency | **< 2000ms** | 5m sliding | `histogram_quantile(0.99)` |
-| API Gateway | P95 Latency | **< 500ms** | 5m sliding | `histogram_quantile(0.95)` |
-| NFT Verification | Request Success | **99.5%** | 30d rolling | `(1 - error / total) * 100` |
-| RPC Providers | Aggregate Availability | **99.5%** | 30d rolling | failover rate monitoring |
-| Cache Hit Rate | NFT Access Cache | **> 85%** | 5m sliding | cache hit / total queries |
+| Area | Indicator | Target | How it is checked |
+|------|-----------|--------|-------------------|
+| API availability | 5xx rate on `/api/v1/*` | < 0.1% | `scripts/fullchain-acceptance.sh` (all checks) + `scripts/verify-deploy.sh` (8 checks) |
+| Media latency | manifest + segment P99 | < 2000ms on the local stack | `h5-demo` timing panel, `/metrics` histograms |
+| NFT verification | successful verification rate | ≥ 99.5% | acceptance suite; RPC failover exercised per chain read |
+| Cache | NFT access cache hit rate | > 85% in steady playback | `/metrics` counter ratio after a demo run |
+| Authorization correctness | gate regressions | 0 | `make test`; CI run id recorded in `TRANSITION_PLAN.md` §C |
 
-## Error Budgets
+## Operating rules
 
-| SLO | Monthly Budget | Budget Details |
-|-----|---------------|----------------|
-| API 99.9% | **0.1%** of requests | e.g., 43min downtime/month at 1000 rpm |
-| NFT 99.5% | **0.5%** of requests | e.g., 3.6h of degraded service/month |
+- **Measure with Docker or CI, never a host build.** Quote the run id or commit hash.
+- A target breach is investigated ad hoc (see [runbook.md](runbook.md)); there is no
+  automated alerting.
+- Capacity numbers from fixed-budget local runs are **not** production capacity claims.
+- Excluded endpoints: `/health`, `/ready`, `/metrics` (internal), 429s and 404s
+  (client errors, not service failures).
 
-### Budget consumption triggers
+## Related
 
-| Burn Rate | Window | Action | Example |
-|-----------|--------|--------|---------|
-| >= 10x | 1h | **Page** oncall (critical) | Budget exhausted in ~3 days |
-| >= 3x | 6h | **Ticket** (warning) | Budget exhausted in ~10 days |
-| >= 1x | 24h | **Monitor** (notice) | On-track to exhaust in 30d |
-
-### Deployment freeze
-
-When error budget is exhausted:
-
-```
-Condition: slo:api:error_budget_remaining < 0
-Action:    All production deploys frozen
-Exception: Hotfixes for the issue consuming the budget
-Reset:     Budget resets at the start of each calendar month
-```
-
-## Prometheus Rules
-
-- `config/alerts/slo_recording_rules.yml` — precomputed SLO metrics
-- `config/alerts/slo_burnrate_alerts.yml` — multi-window burn-rate alerts
-
-## Monthly SLO Review
-
-At the end of each month, the oncall team should:
-
-1. Check SLO compliance for the past 30 days:
-   ```promql
-   slo:api:compliance_30d
-   ```
-2. Review the top 3 sources of error budget consumption (by route, by status code)
-3. Decide if SLO targets need adjustment for the next month
-4. Document the review in the team's monthly post-mortem
-
-## Excluded from SLO
-
-The following are intentionally excluded from availability calculations:
-
-- `/health` and `/metrics` endpoints (internal monitoring — can return 503 during
-  dependency outages without affecting user-facing availability)
-- Rate-limited requests (429 responses are client errors, not service failures)
-- Requests to undefined routes (404s from path scanning / bots)
-- Pre-production environments (dev, test, staging)
-
-## Related Documents
-
-- `config/alerts/streamgate_alerts.yml` — existing threshold-based alerts
-- `docs/operations/operational-excellence.md` — incident severity definitions
-- `test/README.md` — performance targets as tested in CI
+- [runbook.md](runbook.md) — incident procedures
+- [monitoring.md](monitoring.md) — what is actually deployed for observability
+- `TRANSITION_PLAN.md` §C — acceptance evidence

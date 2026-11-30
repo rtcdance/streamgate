@@ -1,6 +1,6 @@
 # 30 — Decision Log
 
-> **Type:** decisions · **Last verified:** 2026-10-21 @ `df253ef`
+> **Type:** decisions · **Last verified:** 2026-11-30 @ `55455f3c`
 > Append-only. A changed mind is a new entry that supersedes the old one.
 
 ## D-001 — Monolith first, microservices only when scale demands

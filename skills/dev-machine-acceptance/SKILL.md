@@ -84,7 +84,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' localhost:18000/demo/
 
 ```bash
 VERIFY_STAGE=unit make verify-docker          # L2
-GRPC_TARGET=localhost:19090 make fullchain-test   # 71 项全链功能
+GRPC_TARGET=localhost:19090 make fullchain-test   # 全链功能验收（按 RESULT 行计数）
 ```
 
 本机踩坑（均为实测）：

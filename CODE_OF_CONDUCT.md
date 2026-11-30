@@ -44,7 +44,8 @@ an individual is officially representing the community in public spaces.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the project team at conduct@streamgate.dev. All complaints will
+reported to the maintainer via a private GitHub issue or the repository's
+private vulnerability channel. All complaints will
 be reviewed and investigated promptly and fairly.
 
 ## Attribution

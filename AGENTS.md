@@ -58,6 +58,7 @@ streamgate/
 |------|----------|-------|
 | Long-term recall | `memory/README.md` | charter, invariants, decisions, status snapshot |
 | Wallet sign-in | `pkg/service/auth_wallet.go` | EIP-191/712/SIWE, Solana ed25519 |
+| Contract-wallet sign-in | `pkg/web3/signature/account.go`, `pkg/service/auth_contract_wallet.go` | ERC-1271 strict ABI check at one pinned safe block; never falls back to EOA; lease ≤60s |
 | NFT verification | `pkg/web3/nft/` | ERC-721/1155, ERC-165 detection |
 | Transcoding | `pkg/service/transcoding/transcoding.go` | FFmpeg worker pipeline, HLS output |
 | Streaming | `pkg/service/streamingsvc/streaming.go` | HLS/DASH manifest delivery |
@@ -99,7 +100,7 @@ make test-testnet         # Testnet integration tests (needs SEPOLIA_RPC)
 make fullchain-deploy     # full stack; needs deploy/docker/*-linux prebuilt (see CLAUDE.md)
 docker compose -f docker-compose.fullchain.yml up -d   # start without rebuilding (down to stop)
 make verify-docker        # Docker acceptance gate (VERIFY_STAGE=unit for one stage)
-make fullchain-test       # 71-check acceptance against the running stack
+make fullchain-test       # full-chain acceptance against the running stack
 make lint                 # Run golangci-lint
 make fmt                  # Format code
 make bench                # Run benchmarks

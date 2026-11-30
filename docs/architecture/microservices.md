@@ -15,21 +15,21 @@ Each microservice corresponds to a plugin package and a main.go in `cmd/microser
 
 | Factory name | Plugin package | Microservice binary | Lines | Uses kernel? | Port source |
 |---|---|---|---|---|---|
-| `api-gateway` | `pkg/plugins/api/gateway.go` | `cmd/microservices/api-gateway/main.go` | 118 | **NO** -- direct wiring | HTTP from config, gRPC 9090 |
-| `auth` | `pkg/plugins/auth/plugin.go` | `cmd/microservices/auth/main.go` | 89 | Yes, manual | Config |
-| `cache` | `pkg/plugins/cache/plugin.go` | `cmd/microservices/cache/main.go` | 89 | Yes, manual | Config |
-| `metadata` | `pkg/plugins/metadata/plugin.go` | `cmd/microservices/metadata/main.go` | 89 | Yes, manual | Config |
-| `monitor` | `pkg/plugins/monitor/plugin.go` | `cmd/microservices/monitor/main.go` | 89 | Yes, manual | Config |
-| `streaming` | `pkg/plugins/streaming/plugin.go` | `cmd/microservices/streaming/main.go` | 89 | Yes, manual | Config |
-| `transcoder` | `pkg/plugins/transcoder/plugin.go` | `cmd/microservices/transcoder/main.go` | 89 | Yes, manual | Config |
-| `upload` | `pkg/plugins/upload/plugin.go` | `cmd/microservices/upload/main.go` | 89 | Yes, manual | Config |
-| `worker` | `pkg/plugins/worker/plugin.go` | `cmd/microservices/worker/main.go` | 89 | Yes, manual | Config |
+| `api-gateway` | `pkg/plugins/api/gateway.go` | `cmd/microservices/api-gateway/main.go` | 135 | **NO** -- direct wiring | HTTP from config, gRPC 9090 |
+| `auth` | `pkg/plugins/auth/plugin.go` | `cmd/microservices/auth/main.go` | 99 | Yes, manual | Config |
+| `cache` | `pkg/plugins/cache/plugin.go` | `cmd/microservices/cache/main.go` | 99 | Yes, manual | Config |
+| `metadata` | `pkg/plugins/metadata/plugin.go` | `cmd/microservices/metadata/main.go` | 99 | Yes, manual | Config |
+| `monitor` | `pkg/plugins/monitor/plugin.go` | `cmd/microservices/monitor/main.go` | 99 | Yes, manual | Config |
+| `streaming` | `pkg/plugins/streaming/plugin.go` | `cmd/microservices/streaming/main.go` | 99 | Yes, manual | Config |
+| `transcoder` | `pkg/plugins/transcoder/plugin.go` | `cmd/microservices/transcoder/main.go` | 206 | **NO** -- isolated media worker (never handles JWTs) | Config |
+| `upload` | `pkg/plugins/upload/plugin.go` | `cmd/microservices/upload/main.go` | 99 | Yes, manual | Config |
+| `worker` | `pkg/plugins/worker/plugin.go` | `cmd/microservices/worker/main.go` | 99 | Yes, manual | Config |
 
 ---
 
 ## 2. Why api-gateway is Unique
 
-The api-gateway is the only microservice that **does not use the microkernel**. Its `main.go` directly calls:
+Two microservices bypass the microkernel: **api-gateway** (dual HTTP+gRPC, direct wiring) and **transcoder** (isolated FFmpeg worker that deliberately runs without the JWT secret). The api-gateway's `main.go` directly calls:
 
 ```go
 router, resources, err := gateway.SetupRouter(cfg, log)
@@ -37,7 +37,7 @@ router, resources, err := gateway.SetupRouter(cfg, log)
 grpcServer := gateway.SetupGRPCServer(cfg, log)
 ```
 
-See `pkg/plugins/api/gateway.go` (233 lines, named `gateway.go` not `plugin.go`). It bypasses plugin registration entirely because:
+See `pkg/plugins/api/gateway.go` (236 lines, plus `ratelimit.go` 159; named `gateway.go` not `plugin.go`). It bypasses plugin registration entirely because:
 
 1. The gateway owns all 48 REST handler files -- it needs direct access to `gateway.SetupRouter()`
 2. It runs dual HTTP + gRPC servers, which the microkernel doesn't natively support
@@ -100,7 +100,7 @@ Operational monitoring service. Exposes `/health`, `/ready`, `/metrics`, and `/h
 HLS manifest generation and segment delivery. Generates `.m3u8` playlists, serves `.ts` segments with playback token validation. Uses LRU cache for manifest responses. Entry: `pkg/service/streamingsvc/`.
 
 ### transcoder
-FFmpeg transcoding orchestration. Submits jobs to the NATS transcoding queue, monitors progress, updates task status. Supports 4 profiles: 240p, 480p, 720p (default), 1080p. Entry: `pkg/service/transcoding/`.
+FFmpeg transcoding orchestration. Submits jobs to the NATS transcoding queue, monitors progress, updates task status. Supports profiles 360p, 480p, 720p (default), 1080p and abr. Entry: `pkg/service/transcoding/`.
 
 ### upload
 Chunked resumable video upload. Handles single-file and multi-part uploads with magic byte detection, integrity checks, and MinIO storage. Entry: `pkg/gateway/upload_handlers.go` (848 lines).
@@ -175,7 +175,7 @@ flowchart TB
 
 ### Communication protocols
 
-- **gRPC** -- api-gateway to other 8 microservices. Service discovery via Consul. `pkg/gateway/grpc_server.go` (1246 lines) defines interceptors, TLS, health protocol, and reflection.
+- **gRPC** -- api-gateway to other 8 microservices. Service discovery via Consul. `pkg/gateway/grpc_server.go` (~1,400 lines) defines interceptors, TLS, health protocol, and reflection.
 - **HTTP** -- h5-demo nginx to api-gateway. REST over Gin. Only the api-gateway and monolith expose HTTP.
 - **NATS JetStream** -- Async event bus and task queue. Used for transcoding job submission (`TRANSCODING` stream), progress events, and cross-service events.
 - **Consul** -- Service registration and health checking. Only active in microservice mode. Each of the 8 services registers on startup and deregisters on shutdown.

@@ -1,9 +1,9 @@
 # StreamGate Architecture
 
-> **Date**: 2026-06-05
+> **Date**: 2026-06-05, updated 2026-11-30
 > **Source**: Direct code analysis (not from any pre-existing doc)
 > **Status**: Single source of truth for system architecture
-> **Last verified against**: `master` branch (commit `96beacf`)
+> **Last verified against**: `master` (commit `96beacf`); W3 contract-wallet sections and §7 inventory re-verified 2026-11-30 @ `55455f3c`
 
 This document is the entry point for understanding StreamGate's architecture. It covers the **current** state of the code — not aspirational or planned features. For detailed deep-dives, see:
 
@@ -28,7 +28,7 @@ Two deployment modes share the same codebase:
 | Mode | Use case | Containers | API port | Frontend |
 |------|----------|-----------|----------|----------|
 | **Monolith** | Dev, demo, interview | 7 | `:18080` | `:18000` |
-| **Microservices** | Prod-like, scaling, service-level debugging | 17 | `:28080` (api-gateway) | `:18001` |
+| **Microservices** | Prod-like, scaling, service-level debugging | 16 | `:28080` (api-gateway) | `:18001` |
 | **Full-chain (dual)** | Both running side-by-side | 17 (6 infra + 1 web + 1 monolith + 9 microservices) | `:18080` + `:28080` | `:18000` + `:18001` |
 
 See [DEPLOY.md](../DEPLOY.md) for boot instructions.
@@ -91,7 +91,7 @@ flowchart TB
         M2 --> M7
     end
 
-    subgraph Microservices["MICROSERVICES MODE (17 containers)"]
+    subgraph Microservices["MICROSERVICES MODE (16 containers)"]
         direction TB
         N1[nginx :18001]
         N2[api-gateway :28080]
@@ -151,7 +151,7 @@ flowchart TB
     end
 
     subgraph Plugins["pkg/plugins/ — 9 Plugin Packages"]
-        P1[api-gateway<br/>full custom, 233 lines]
+        P1[api-gateway<br/>full custom, 236 + 159 lines]
         P2[auth<br/>GenericPlugin, 18 lines]
         P3[cache<br/>manual, 98 lines]
         P4[metadata<br/>manual, 98 lines]
@@ -232,7 +232,7 @@ sequenceDiagram
     W->>BC: eth_call
     BC-->>W: balance
     W-->>N: 1
-    N->>R: cache(wallet → has_nft=true, 5min)
+    N->>R: cache(wallet → has_nft=true, TTL 60s)
     N-->>G: {has_nft: true, balance: 1}
     G-->>H: 200
 
@@ -251,6 +251,12 @@ sequenceDiagram
     S-->>H: 200 video segment
 ```
 
+### Contract-wallet (ERC-1271) variant
+
+The same endpoints carry a second identity kind, added with the W3 extension. On login the server classifies the wallet **on its configured chain**: it reads account code at one pinned `safe` block, rechecks that block's hash, and routes signature verification accordingly — EOA recovery, or strict ERC-1271 `isValidSignature` ABI + magic-value checks. A failed contract check never falls back to EOA recovery.
+
+A contract session carries a server-held proof, chain, kind, absolute lifetime (≤2h) and a short access lease (≤60s). Refresh revalidates the stored proof, then atomically compares session epoch, JTI and proof version in Redis. The playback capability never outlives the access token that minted it, and high-frequency segment requests add no ERC-1271 RPC call. Code path: `pkg/service/auth_contract_wallet.go`, `pkg/web3/signature/account.go`, `pkg/web3/signature/eip1271.go`, `pkg/storage/wallet_session.go`; fixture wallet `contracts/src/Study1271Wallet.sol`. Full protocol and acceptance record: `TRANSITION_PLAN.md` §10.
+
 ---
 
 ## 6. Media Pipeline: Upload → Transcode → HLS
@@ -260,14 +266,14 @@ flowchart LR
     A[Creator] -->|chunked upload<br/>POST /api/v1/upload/init<br/>POST /api/v1/upload/chunk<br/>POST /api/v1/upload/:id/complete| B(upload service<br/>MinIO storage)
     B -->|input.mp4 in bucket| C[transcoder queue<br/>NATS JetStream<br/>TRANSCODING stream]
     C -->|PullSubscribe<br/>jsConsumerName='transcoding-worker'| D[transcoder service<br/>FFmpeg worker pool]
-    D -->|HLS output<br/>240p/480p/720p/1080p variants| E[MinIO bucket<br/>streamgate]
+    D -->|HLS output<br/>360p/480p/720p/1080p variants (+ abr)| E[MinIO bucket<br/>streamgate]
     D -->|progress events<br/>0-100% per profile| F[Status endpoint<br/>GET /api/v1/transcode/status/:id]
     F -->|polled by h5-demo<br/>every 2s| G[h5-demo<br/>progress bars per profile]
     E -->|manifest + segments| H[streaming service<br/>HLS delivery + token]
     H -->|manifest.m3u8<br/>+ .ts segments| I[HLS.js player<br/>adaptive bitrate]
 ```
 
-Profiles supported: `240p`, `480p`, `720p` (default), `1080p`. Output format: HLS (`.m3u8` + `.ts`).
+Profiles supported: `360p` (640x360, 600 Kbps), `480p` (854x480, 1 Mbps), `720p` (1280x720, 2.5 Mbps — default), `1080p` (1920x1080, 5 Mbps), plus `abr`. Output format: HLS (`.m3u8` + `.ts`).
 
 ---
 
@@ -275,31 +281,31 @@ Profiles supported: `240p`, `480p`, `720p` (default), `1080p`. Output format: HL
 
 | Path | Purpose | Lines (approx) |
 |------|---------|----------------|
-| `cmd/monolith/streamgate/` | Single binary entry | 120 |
+| `cmd/monolith/streamgate/` | Single binary entry | ~145 |
 | `cmd/microservices/` | 9 service binaries (api-gateway + 8 others) | 89-118 each |
 | `cmd/migrate/` | Standalone migration tool | — |
 | `cmd/learn/` | CLI learning tool | — |
-| `pkg/core/` | Microkernel, plugin, event bus, config, graceful | ~3000 |
-| `pkg/core/config/` | Viper-based config + hot reload | ~1500 |
-| `pkg/core/event/` | Event bus (Memory + NATS) | ~250 |
-| `pkg/plugins/` | 9 plugin implementations | 18-233 each |
+| `pkg/core/` | Microkernel, plugin, config, event bus, graceful | ~4,000 |
+| `pkg/core/config/` | Viper-based config + hot reload | ~2,150 |
+| `pkg/core/event/` | Event bus (Memory + NATS) | ~720 |
+| `pkg/plugins/` | 9 plugin implementations | ~400-2,300 each |
 | `pkg/service/` | Business logic (auth, nft, streaming, transcoding, upload, content, gating, playbackstats, category) | — |
 | `pkg/service/streamingsvc/` | StreamingService (HLS manifest + segment) | — |
 | `pkg/service/transcoding/` | TranscodingService (FFmpeg pipeline) | — |
-| `pkg/gateway/` | REST API layer (Gin) — 48 files | — |
-| `pkg/middleware/` | 12 middlewares (auth, cors, ratelimit, nft_gate, circuitbreaker, tracing, drain) | — |
-| `pkg/web3/` | Blockchain integration (48 files) | — |
+| `pkg/gateway/` | REST API layer (Gin) — 25 files (+ tests) | — |
+| `pkg/middleware/` | 14 implementations (12 applied globally: recovery, rate limit, drain, trace/request ID, logging, security headers, content type, body size, CORS, tracing, metrics) | — |
+| `pkg/web3/` | Blockchain integration (49 files) | — |
 | `pkg/web3/signature/` | EIP-191, EIP-712, SIWE, EIP-1271, ed25519, HD wallet | — |
 | `pkg/web3/nft/` | ERC-721/1155/20, ERC-165 detection, multichain | — |
 | `pkg/storage/` | PostgreSQL, Redis, MinIO, S3, NATS queue | — |
-| `pkg/models/` | 17 data models with status transitions | — |
+| `pkg/models/` | 15 data models with status transitions | — |
 | `pkg/monitoring/` | Prometheus metrics + tracing | — |
 | `pkg/api/` | protobuf-generated gRPC stubs | — |
-| `h5-demo/` | Admin console SPA (HTML + ethers.js + hls.js) | 6000+ |
-| `contracts/` | Foundry smart contracts (DemoNFT, TestNFT) | — |
+| `h5-demo/` | Admin console SPA (HTML + ethers.js + hls.js) | ~5,400 |
+| `contracts/` | Foundry smart contracts (ContentRegistry, DemoNFT, DemoERC1155, Study1271Wallet) | — |
 | `deploy/nginx/` | nginx config (dual-port, CSP, /metrics proxy) | — |
-| `migrations/` | 31 versioned SQL migrations | — |
-| `docker-compose.fullchain.yml` | 17-service compose for dual mode | 469 |
+| `migrations/` | 44 versioned SQL migrations | — |
+| `docker-compose.fullchain.yml` | 17-service compose for dual mode | 527 |
 | `Dockerfile` | Multi-stage build (alpine + distroless) | 116 |
 
 ---
@@ -319,17 +325,17 @@ The 9 functional areas (api, auth, cache, metadata, monitor, streaming, transcod
 
 When the api-gateway runs as a standalone binary, it needs to:
 - Bypass plugin registration (no factory needed)
-- Directly wire `gateway.SetupRouter()` with all 48 handler files
+- Directly wire `gateway.SetupRouter()` with all 25 handler files
 - Directly wire `gateway.SetupGRPCServer()` with interceptors, TLS, reflection
 - Skip Consul registration (it IS the gateway; other services register with it via Consul)
 
-So `cmd/microservices/api-gateway/main.go` is 118 lines of custom code, not 89 lines of standard kernel boilerplate. The other 8 microservices use the standard pattern.
+So `cmd/microservices/api-gateway/main.go` is 135 lines of custom code, not 99 lines of standard kernel boilerplate. The transcoder binary is also custom (`main.go` 206 lines): an isolated media worker that never handles JWTs. The remaining 7 microservices use the standard kernel pattern.
 
 ### Why three plugin styles (GenericPlugin / Manual / Custom)?
 
 - **`GenericPlugin`** (1 plugin: auth) — boilerplate wrapper, 18 lines, perfect for stateless services
 - **Manual Plugin** (7 plugins: cache, metadata, monitor, transcoder, upload, worker, streaming) — 98-103 lines, needed when the plugin has its own dependencies (e.g., `streaming` needs to register HTTP routes conditionally in monolith)
-- **Custom Plugin** (1 plugin: api) — 233 lines, needed because the gateway is special (handles all 48 handler files, has dual HTTP+gRPC, has a unique startup sequence)
+- **Custom Plugin** (1 plugin: api) — `gateway.go` 236 + `ratelimit.go` 159 lines, needed because the gateway is special (serves all routes, has dual HTTP+gRPC, has a unique startup sequence)
 
 **Known tech debt**: `pkg/core/microservice.go:RunMicroservice()` is a helper that would reduce 8 of the 9 microservice main.go files to 5 lines each, but no binary actually uses it.
 
@@ -343,7 +349,7 @@ The same code path through the codebase works in both modes. The only difference
 
 ### Why HLS (not DASH, not WebRTC)?
 
-HLS has the best browser support (Safari native, all others via hls.js), the simplest CDN model, and works with standard video players. DASH has better codec flexibility but worse Safari support. WebRTC is for real-time (low latency, no VOD use case here). See [web3/faq.md](web3/faq.md) for streaming architecture details.
+HLS has the best browser support (Safari native, all others via hls.js), the simplest CDN model, and works with standard video players. DASH has better codec flexibility but worse Safari support. WebRTC is for real-time (low latency, no VOD use case here). See [architecture/data-flow.md](architecture/data-flow.md) for the streaming flow details.
 
 ---
 
@@ -353,11 +359,12 @@ HLS has the best browser support (Safari native, all others via hls.js), the sim
 
 - **JWT secret**: injected via the `STREAMGATE_JWT_SECRET` env var (the compose stack sets one for local acceptance). In production, use 32+ random bytes from a secret manager — never a committed literal.
 - **Replay protection**: `MarkChallengeUsed()` is atomic (Redis `SETNX` or in-memory `sync.Map` with `LoadOrStore`).
+- **Contract-wallet identity (ERC-1271)**: the server classifies the wallet on its configured chain against one pinned `safe` block and rechecks that block's hash; an owner signature never substitutes for the contract's identity or policy, and a failed ERC-1271 check never falls back to EOA. Sessions carry a lease of at most 60s (absolute lifetime at most 2h); refresh consumes JTI/epoch/proof-version atomically, so revoked authority cannot be resurrected.
 - **Policy snapshots**: HTTP and gRPC delegate to the business authorizer. Rule rows, rule version and original read time come from one PostgreSQL snapshot. A changed version requires a complete authorization retry; the issuer consumes the sealed authorization result.
 - **Evidence age**: cached NFT evidence retains its original observation time. Cache reads cannot renew its age; issuance rechecks freshness after the final policy read.
 - **Restore boundary**: access/refresh flows and playback capabilities bind to the login session, Redis session version and PostgreSQL `restore_epoch`. Recovery rotates the epoch before admitting traffic; unverifiable dependencies fail closed.
-- **Circuit breaker**: 7 critical paths wrapped (PostgreSQL, Redis, MinIO, NATS, RPC clients). Configurable thresholds.
-- **CORS**: `STREAMGATE_CORS_ORIGINS` env var, defaults to `localhost:18000,localhost:18001,...`
+- **Circuit breaker**: 4 dependency breakers registered (`db`, `redis`, `s3`, `rpc`) with configurable thresholds; state exposed at `GET /circuit-breakers` (JWT).
+- **CORS**: `STREAMGATE_CORS_ORIGINS` env var; the default list lives in `config/config.yaml` (`cors.allowed_origins`, localhost 3000/8080/18000/18080/19090/23000/28080/29090/29091)
 - **CSP**: nginx serves h5-demo with strict Content-Security-Policy (no inline scripts in prod).
 - **Auth-required reorg protection**: NFT cache invalidates on chain reorg events (event bus subscription).
 
@@ -395,7 +402,7 @@ The acceptance controller imports the original CI archives and verifies image ID
 
 ## 10. What This Doc Does Not Cover
 
-- **Smart contracts** (Foundry, DemoNFT, TestNFT) — see [web3/faq.md](web3/faq.md) and [web3/](web3/)
+- **Smart contracts** (Foundry: `DemoNFT`, `DemoERC1155`, `ContentRegistry`, `Study1271Wallet`) — see `contracts/src/` and `TRANSITION_PLAN.md` §C
 - **Smart contract integration safety** — see [skills/INDEX.md](../skills/INDEX.md)
 - **API reference** — see [api/openapi.yaml](api/openapi.yaml) (served at `/docs/openapi.yaml`)
 - **Deployment operations** — see [DEPLOY.md](../DEPLOY.md) and [operations/runbook.md](operations/runbook.md)
@@ -407,9 +414,9 @@ The acceptance controller imports the original CI archives and verifies image ID
 
 ## 11. Known Issues & Tech Debt
 
-1. **`RunMicroservice()` is unused** — `pkg/core/microservice.go` exists but no binary calls it. The 8 non-gateway services write 89 lines of boilerplate each.
+1. **`RunMicroservice()` is unused** — `pkg/core/microservice.go` exists but no binary calls it. The 8 non-gateway services write 99 lines of boilerplate each.
 2. **Plugin naming inconsistency** — `pkg/plugins/api/gateway.go` is named differently from the other 8 `pkg/plugins/*/plugin.go`.
-3. **Service file location inconsistency** — `pkg/service/streamingsvc/` and `pkg/service/transcoding/` are subdirectories, but `pkg/service/auth_wallet.go` and `pkg/service/nft.go` are flat files. The other 6 service areas are in subdirectories: `content/`, `upload/`, `gating/`, `playbackstats/`, `category/`, `serviceerrors/`.
+3. **Service file location inconsistency** — `pkg/service/streamingsvc/` and `pkg/service/transcoding/` are subdirectories, but `pkg/service/auth_wallet.go` and `pkg/service/nft.go` are flat files. Other service areas live in subdirectories: `content/`, `upload/`, `gating/`, `playbackstats/`, `category/`, `serviceerrors/`, plus the newer `sigchain/` and `registry/`.
 4. **Full Prometheus stack not deployed** — `/metrics` endpoint exists but isn't scraped. Re-add `prometheus` and `grafana` services to compose for production observability.
 5. **8 microservice HTTP servers are untested in CI** — the per-service binaries (`cmd/microservices/{auth,cache,metadata,monitor,streaming,transcoder,upload,worker}/main.go`) may not have been run end-to-end.
 6. **ERC-4337 types are defined but not wired** — `pkg/web3/account_abstraction.go` exists but isn't called from any handler. P2 feature.

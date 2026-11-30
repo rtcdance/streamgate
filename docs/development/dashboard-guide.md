@@ -9,7 +9,7 @@
 
 ## What the dashboard actually is
 
-The StreamGate "dashboard" is the **h5-demo** directory (`h5-demo/`, ~6000 lines of HTML + JavaScript). It is a single-page application (SPA) acceptance console, not a metrics dashboard. It validates the complete end-to-end path:
+The StreamGate "dashboard" is the **h5-demo** directory (`h5-demo/`, ~5,400 lines of HTML + JavaScript). It is a single-page application (SPA) acceptance console, not a metrics dashboard. It validates the complete end-to-end path:
 
 - Wallet challenge login
 - NFT verification
@@ -77,7 +77,7 @@ Key behavior of the nginx proxy (`deploy/nginx/default.conf`):
 |------|---------|
 | `h5-demo/index.html` (577 lines) | Main SPA with 7-step acceptance flow |
 | `h5-demo/flow.html` (433 lines) | Simplified user flow: upload then watch |
-| `h5-demo/flow-v2.html` | ChainPulse dark theme variant |
+| `h5-demo/flow.html` | Interactive end-to-end flow walkthrough |
 | `h5-demo/debug.html` | Debug information panel |
 | `h5-demo/trace.html` | Request trace viewer |
 | `h5-demo/playground.html` | API playground for experimenting |
@@ -171,12 +171,12 @@ Usage:
 
 The h5-demo transcoding section shows per-profile progress bars during active transcoding jobs:
 
-| Profile | Resolution | Bitrate range |
-|---------|-----------|---------------|
-| 240p | 426x240 | 400-800 Kbps |
-| 480p | 854x480 | 800-2000 Kbps |
-| 720p (default) | 1280x720 | 2000-4000 Kbps |
-| 1080p | 1920x1080 | 4000-8000 Kbps |
+| Profile | Resolution | Bitrate |
+|---------|-----------|---------|
+| 360p | 640x360 | 600 Kbps |
+| 480p | 854x480 | 1 Mbps |
+| 720p (default) | 1280x720 | 2.5 Mbps |
+| 1080p | 1920x1080 | 5 Mbps |
 
 The UI polls `GET /api/v1/transcode/status/:id` every 2 seconds while a job is in progress. Each profile's progress (0-100%) is rendered as a separate progress bar. When all profiles reach 100%, the status changes to `completed`.
 

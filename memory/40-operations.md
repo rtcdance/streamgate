@@ -1,6 +1,6 @@
 # 40 — Operations
 
-> **Type:** operations · **Last verified:** 2026-10-21 @ `df253ef`
+> **Type:** operations · **Last verified:** 2026-11-30 @ `55455f3c`
 > Full command list: `CLAUDE.md`. This is the recall layer: what matters and what bites.
 
 ## Environment

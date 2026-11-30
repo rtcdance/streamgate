@@ -12,7 +12,6 @@
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker)](Dockerfile)
 [![OpenAPI](https://img.shields.io/badge/API-OpenAPI_3.0-6BA539)](docs/api/openapi.yaml)
 [![Status](https://img.shields.io/badge/Status-development--in--progress-orange)](VERSION)
-[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord)](https://discord.gg/streamgate)
 
 ---
 
@@ -200,7 +199,7 @@ StreamGate is a Go-based NFT-gated streaming backend. It combines a video distri
 |------|------|-------------|
 | **Platform Developer** | Integrate NFT-gated video via API | Read the [OpenAPI spec](docs/api/openapi.yaml) — no Go required |
 | **Content Creator** | Upload video, set NFT rules, go live | Use `make demo` (single-binary, no blockchain needed for code-level experimentation) |
-| **Node Operator** | Deploy and scale StreamGate | Use `make deploy-monolith` (7 containers) or `make deploy-microservices` (10 service binaries, 16 containers), or K8s manifests in `deploy/k8s/`. See [DEPLOY.md](DEPLOY.md) for the 5-minute guide. |
+| **Node Operator** | Deploy and scale StreamGate | Use `make deploy-monolith` (7 containers) or `make deploy-microservices` (9 service binaries, 16 containers), or K8s manifests in `deploy/k8s/`. See [DEPLOY.md](DEPLOY.md) for the 5-minute guide. |
 
 ### 📦 Product Roadmap
 
@@ -210,7 +209,7 @@ Core authentication, NFT verification, and streaming pipeline — implemented an
 
 - [x] **Wallet Sign-In** — EIP-191 / EIP-712 / SIWE (EIP-4361) + Solana ed25519
 - [x] **NFT Ownership Verification** — ERC-721, ERC-1155, ERC-165 auto-detect
-- [x] **NFTOwnershipsApproval (TOCTOU Protection)** — CheckApproval + CheckApprovalAutoDetect
+- [x] **Single-use challenge nonce (TOCTOU protection)** — atomic Redis Lua consumption; a challenge cannot be replayed
 - [x] **HLS Streaming** — Manifest generation + per-user playback tokens
 - [x] **Video Upload** — Chunked resumable upload with integrity checks
 - [x] **FFmpeg Transcoding** — Multi-profile HLS/DASH with worker pool
@@ -223,7 +222,7 @@ Core authentication, NFT verification, and streaming pipeline — implemented an
   but no end-to-end acceptance run; Solana ownership is not block-pinned (it has no EVM block
   semantics — ownership maps 1:1 mint→token-account).
 - [x] **JWT Auth** — HS256/RS256 with key rotation support
-- [x] **Rate Limiting** — Global + per-wallet (10 req/min)
+- [x] **Rate Limiting** — Global + per-wallet buckets (config-driven; `rate_limiting` in `config/config.yaml`)
 - [x] **Configuration Management** — Viper YAML + env vars with hot reload
 - [x] **Graceful Shutdown** — Context-aware with 30s timeout
 
@@ -240,11 +239,11 @@ Operations and developer experience — implemented components are listed below;
 - [x] **gRPC TLS** — Certificate-based server-side TLS
 - [x] **Structured Logging** — Zap with request ID correlation
 - [x] **Health Check Aggregation** — `/health`, `/ready`, `/health/live`
-- [x] **Database Migrations** — 35 versioned migrations with paired rollback (19 `.down.sql`)
+- [x] **Database Migrations** — 44 versioned migrations, 28 with paired rollback (`.down.sql`)
 - [x] **CI/CD Pipeline** — GitHub Actions: lint → test → build → security → docker (security and docker are enforcing gates; coverage floor 60%)
 - [x] **Multi-stage Docker Build** — Builder + distroless runtime support
-- [x] **Blues/Green + Canary Deployment** — K8s rollout strategies
-- [x] **SLO Alerts** — Prometheus alerting rules with burn rate
+- [x] **Blue/Green + Canary Deployment** — K8s manifests under `deploy/k8s/deployment-strategies/`
+- [~] **SLO Alert Rules** — `config/alerts/` rules retained; nothing evaluates them (no scrape stack)
 
 #### P2 — Ecosystem & Advanced (Planned)
 
@@ -271,38 +270,25 @@ Features planned for future releases.
 | API response time (P95) | < 200ms |
 | Video playback startup | < 2 seconds |
 | Concurrent users | 10,000+ |
-| Cache hit rate | > 80% |
+| Cache hit rate | > 85% |
 | Service availability | > 99.9% |
 | RPC uptime | > 99.5% |
 | Transaction confirmation | < 2 minutes |
 
 ### Monitoring & Observability
 
-**Prometheus Metrics** (http://localhost:9090)
-- HTTP request count and latency
-- Cache hit/miss rate
-- Transcoding task status and duration
-- NFT verification request count
-- System resource usage (CPU, memory, disk)
-- Service health status
+**What actually runs:**
 
-**Jaeger Tracing** (http://localhost:16686)
-- Distributed request tracing
-- Service dependency visualization
-- Performance bottleneck identification
-- Error tracking
-
-**Consul UI** (http://localhost:8500)
-- Service registration status
-- Health check results
-- Service discovery
-- Key-value store
-
-**Grafana Dashboards** (http://localhost:3000)
-- Real-time metrics visualization
-- Custom alerts
-- Performance trends
-- Resource utilization
+- `/metrics` (Prometheus text format) on every service — HTTP request count/latency,
+  per-plugin operations, streaming cache hits, transcoding queue depth and workers,
+  active viewers. **Not scraped** by the compose stack.
+- `/health`, `/ready`, `/health/live` — process and dependency checks.
+- `GET /circuit-breakers` (JWT) — current breaker states.
+- **Consul UI** (microservices mode only): http://localhost:28500 — service
+  registration and health.
+- **No Prometheus/Grafana/Jaeger UI is deployed.** That stack was removed during
+  simplification; `docs/operations/monitoring.md` documents how to re-add it.
+- Manual checks: `make deploy-status`, `./scripts/verify-deploy.sh` (8 checks).
 
 ## 🤝 Contributing
 
@@ -372,9 +358,7 @@ See `TRANSITION_PLAN.md` for the engineering plan and `docs/ARCHITECTURE.md` for
 | **Examples** | [examples/](examples/) — signature verify, NFT verify, streaming, upload |
 | **GitHub Issues** | Bug reports, feature requests |
 | **GitHub Discussions** | Q&A, ideas, show and tell |
-| **Discord** | Real-time discussion: [Join](https://discord.gg/streamgate) |
 | **Security** | [Private vulnerability report](https://github.com/rtcdance/streamgate/security/advisories) |
-| **Commercial** | [COMMERCIAL.md](COMMERCIAL.md) — licensing, SLA, custom deployment |
 
 ---
 

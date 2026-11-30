@@ -108,8 +108,8 @@ solana airdrop 2
 
 ### 5.1 Blockchain Explorers
 - Ethereum Sepolia: https://sepolia.etherscan.io/
-- Polygon Mumbai: https://mumbai.polygonscan.com/
 - Solana Devnet: https://explorer.solana.com/?cluster=devnet
+- Local Anvil: http://localhost:18545 (chain 31337, no block explorer)
 
 ### 5.2 Go Dependencies
 ```bash

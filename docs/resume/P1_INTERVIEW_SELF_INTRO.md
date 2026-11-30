@@ -45,7 +45,7 @@ StreamGate keeps that media backbone, then adds Go and Web3 in a business-releva
 
 - `pkg/service/auth_wallet.go` handles challenge-based wallet login
 - `pkg/web3/chain.go` does real on-chain NFT checks
-- `pkg/plugins/api/streaming_auth.go` protects HLS manifest and segment access
+- `pkg/middleware/nft_gate.go` + `pkg/middleware/playback_token_auth.go` protect HLS manifest and segment access
 - `pkg/plugins/transcoder/transcoder.go` and `pkg/plugins/worker/scheduler.go` model the media processing side
 
 The important design choice is that I do not verify NFTs on every segment request.

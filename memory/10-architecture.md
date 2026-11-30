@@ -1,6 +1,6 @@
 # 10 — Architecture
 
-> **Type:** architecture · **Last verified:** 2026-10-21 @ `df253ef`
+> **Type:** architecture · **Last verified:** 2026-11-30 @ `55455f3c`
 > **Authority:** `docs/ARCHITECTURE.md` and the code. This file is the recall summary.
 
 ## Shape
@@ -16,6 +16,16 @@ pkg/plugins/<name>/plugin.go   lifecycle + route registration
 pkg/service/<domain>/          business logic — the real layer
 pkg/gateway/routes.go          THE route table; middleware order lives here
 ```
+
+## Auth: one endpoint, two identity kinds
+
+Login classifies the wallet **server-side on its configured chain**: account code is
+read at one pinned `safe` block and the block hash rechecked. EOAs use secp256k1
+recovery; contract wallets use strict ERC-1271 ABI + magic-value checks and never
+fall back to EOA. Contract sessions carry a server proof, chain, kind, absolute
+lifetime (≤2h) and a short access lease (≤60s); refresh compares epoch/JTI/proof
+version atomically in Redis (`pkg/service/auth_contract_wallet.go`,
+`pkg/web3/signature/account.go`, `eip1271.go`, `pkg/storage/wallet_session.go`).
 
 ## Request path that matters
 
@@ -43,7 +53,7 @@ The asymmetry is deliberate: playback is cheap, renewal is strict. See D-007.
 | Mode | Containers | API | Frontend |
 |---|---|---|---|
 | Monolith | 7 | `:18080` | `:18000` |
-| Microservices | 9 services (api-gateway + 8 backends) + infra | `:28080` | `:18001` |
+| Microservices | 16 (9 services + 7 infra/web) | `:28080` | `:18001` |
 | Full chain | 17 (`docker-compose.fullchain.yml`, both side by side) | both | both |
 
 Backing services: PostgreSQL 15, Redis 7, MinIO/S3, NATS, Consul (microservices only).
@@ -63,4 +73,5 @@ Async: `MemoryEventBus` in the monolith, `NATSEventBus` in microservices (built 
 
 `pkg/web3/account_abstraction.go` and `pkg/web3/contract/registry.go` are complete
 but never constructed. They are not dead code waiting to be wired up — they are out
-of scope (see D-011).
+of scope (see D-011). ERC-1271 contract-wallet **sign-in** is implemented and in
+scope (see Auth above); it is not account abstraction.

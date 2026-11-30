@@ -143,7 +143,7 @@ func (p *RPCPool) Call() {
 ### Q10: How to optimize on-chain query performance?
 **A**: Multi-layer optimization:
 
-1. **Caching**: Cache query results for 5 minutes
+1. **Caching**: Cache query results briefly — StreamGate uses a 60-second NFT-access cache with a 5-second evidence-freshness bound
 ```go
 cacheKey := fmt.Sprintf("nft:%s:%s", address, contract)
 if cached := redis.Get(cacheKey); cached != nil {
@@ -340,7 +340,7 @@ assert.False(t, verify(wallet3.Address))
 **A**: 
 
 1. **Reasonable TTL**:
-   - NFT balance: 5 minutes (doesn't change often)
+   - NFT access evidence: 60 seconds (StreamGate's gate cache TTL)
    - Block height: 10 seconds (changes often)
 
 2. **Warm up popular content**:

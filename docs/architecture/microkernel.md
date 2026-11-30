@@ -110,7 +110,7 @@ flowchart TB
         C1 --> C2 --> C3
     end
 
-    subgraph STYLE4["Style 4: Full custom (233 lines)"]
+    subgraph STYLE4["Style 4: Full custom (236 + 159 lines)"]
         D1["pkg/plugins/api/gateway.go<br/>named gateway.go NOT plugin.go"]
         D2[Bypasses GenericPlugin<br/>entirely]
         D3[Custom Init: wires HTTP + gRPC<br/>Custom Start: dual servers<br/>Custom Stop: graceful shutdown]
@@ -123,7 +123,7 @@ flowchart TB
 | GenericPlugin | auth | 18 | Stateless, single server, no custom wiring |
 | Manual full | cache, metadata, monitor, transcoder, upload, worker | 98 | Need to hold server reference, has own routes |
 | Custom + Deps | streaming | 103 | Needs `DependsOn(["api-gateway"])` in monolith mode |
-| Full custom | api (gateway.go) | 233 | Dual HTTP+gRPC, unique startup sequence |
+| Full custom | api (gateway.go + ratelimit.go) | 236 + 159 | Dual HTTP+gRPC, unique startup sequence |
 
 The 6 manual plugins have nearly identical code. This is a known area for consolidation.
 
@@ -181,7 +181,7 @@ Selection happens in `NewMicrokernel()` at `pkg/core/microkernel.go:93-153`:
 
 ## 6. Drain State and Graceful Shutdown
 
-`pkg/core/graceful.go:17-94` implements a drain pattern:
+`pkg/core/graceful.go:22-104` implements the drain pattern (state flag + middleware + graceful shutdown):
 
 1. `drainState` is a package-level `atomic.Bool` -- line 17
 2. `SetDraining()` flips it to true -- line 28-31

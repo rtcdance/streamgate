@@ -13,10 +13,9 @@ We take security vulnerabilities seriously. Please report them responsibly.
 
 **Do not file a public issue.** Instead, report vulnerabilities via:
 
-- **GitHub Private Vulnerability Reporting**: Use the "Report a vulnerability" button at
-  `https://github.com/rtcdance/streamgate/security/advisories` (recommended)
-- **Email**: security@streamgate.dev (alternative, may have delays)
-- **PGP Key**: Available at `https://streamgate.dev/security/pgp-key.asc`
+- **GitHub Private Vulnerability Reporting** (only supported channel): use the
+  "Report a vulnerability" button at
+  `https://github.com/rtcdance/streamgate/security/advisories`
 
 Include the following details in your report:
 

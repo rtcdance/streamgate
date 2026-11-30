@@ -12,9 +12,6 @@ Frozen snapshots kept for historical context. **Not maintained** — they descri
 | `development/performance-testing-guide.md` | 2025 generic guide; no repo-specific benchmarks |
 | `guides/` | Superseded indexes and duplicates of `docs/ARCHITECTURE.md` / `docs/operations/` |
 | `api/API_DOCUMENTATION.md` | Stale prose duplicate of `docs/api/openapi.yaml` |
-| `superpowers/` | Dated implementation plan (iOS SDK) — violates the single-plan-document rule |
-| `_recovered/README.md` | Dated review note; the job documents moved to `docs/resume/` |
 | `ARCHITECTURE_GUIDE.md` | Review + 4-week plan + interview Q&A; superseded by `docs/ARCHITECTURE.md` |
 | `contributing-guide.md` | Duplicate of root `CONTRIBUTING.md` |
-| `ERC4337_MEV.md` | Account abstraction is out of scope (see `TRANSITION_PLAN.md` appendix D) |
 | `INCIDENT_RESPONSE_GUIDE.md` | Superseded by `docs/operations/runbook.md` |

@@ -1,6 +1,6 @@
 # 60 — Working Agreements
 
-> **Type:** collaboration · **Last verified:** 2026-10-21 @ `df253ef`
+> **Type:** collaboration · **Last verified:** 2026-11-30 @ `55455f3c`
 
 ## Session start
 

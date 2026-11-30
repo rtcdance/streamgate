@@ -199,7 +199,7 @@ For interview/demo purposes, the current state is sufficient. For production, it
 
 - [operations/monitoring.md](../operations/monitoring.md) — detailed current monitoring endpoints
 - [ARCHITECTURE.md](../ARCHITECTURE.md) — system overview
-- [advanced/OPERATIONAL_EXCELLENCE.md](../operations/operational-excellence.md) — incident response, runbooks
+- [operations/runbook.md](../operations/runbook.md) — incident response, runbooks
 - [DEPLOY.md](../../DEPLOY.md) — deployment guide
 - [scripts/verify-deploy.sh](../../scripts/verify-deploy.sh) — 8-point automated check
 - [scripts/fullchain-acceptance.sh](../../scripts/fullchain-acceptance.sh) — 11-step API acceptance

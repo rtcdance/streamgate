@@ -1,8 +1,7 @@
 # StreamGate Testing Guide
 
 **Version**: 1.0.0  
-**Last Updated**: 2025-01-29  
-**Status**: ✅ Complete
+**Last Updated**: 2026-11-30 (commands and CI section re-verified against `master` @ `55455f3c`)
 
 ## Table of Contents
 
@@ -535,51 +534,12 @@ func CreateTestContent() *Content {
 
 ### GitHub Actions
 
-```yaml
-# .github/workflows/test.yml
-name: Tests
-
-on: [push, pull_request]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: streamgate_test
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-      
-      redis:
-        image: redis:7
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    
-    steps:
-      - uses: actions/checkout@v3
-      
-      - uses: actions/setup-go@v4
-        with:
-          go-version: '1.24'
-      
-      - name: Run tests
-        run: make test
-      
-      - name: Upload coverage
-        uses: codecov/codecov-action@v3
-        with:
-          files: ./coverage.out
-```
+The real pipeline is `.github/workflows/ci.yml` (jobs: `lint`, `test-go`,
+`test-contracts`, `build`, `security`, `test-anvil`, `test-suite`, `candidate`,
+`docker`). It provisions PostgreSQL/Redis inside containers, runs tests with
+`-race`, and enforces the 60% coverage floor. `.github/workflows/build.yml`
+builds and Trivy-scans the images. Do not copy a standalone workflow from this
+guide — cite CI run ids instead.
 
 ### Running Tests Locally
 
@@ -587,8 +547,8 @@ jobs:
 # Run all tests
 make test
 
-# Run tests with coverage
-make coverage
+# Run tests with the CI coverage floor (60%)
+make test-ci
 
 # Run tests with race detector
 go test -race ./...
@@ -616,7 +576,7 @@ go test -timeout 5m ./...
 
 ### 3. Test Coverage
 
-- Aim for 100% coverage
+- CI enforces a 60% floor; cover security-critical paths (auth, gate, tokens) completely
 - Test happy path and error cases
 - Test edge cases
 

@@ -8,9 +8,9 @@ Entry point for project documentation. `TRANSITION_PLAN.md` (repo root) is the *
 | Architecture | [ARCHITECTURE.md](ARCHITECTURE.md) · [architecture/](architecture/) | C4 overview, microkernel, microservices, data flow, communication |
 | API | [api/openapi.yaml](api/openapi.yaml) | OpenAPI 3.0 spec — single source of truth, served at `/docs/openapi.yaml` |
 | Deployment | [../DEPLOY.md](../DEPLOY.md) | 5-minute stack, port map, teardown, deploy FAQ |
-| Operations | [operations/](operations/) | Incident runbook, SLOs, monitoring, troubleshooting, operational excellence |
-| Development | [development/](development/) | CI/CD, coverage, lint, testing, dashboard, monitoring, implementation, Web3 integration |
-| Web3 | [web3/](web3/) | Setup, patterns, best practices, testing, troubleshooting, FAQ |
+| Operations | [operations/](operations/) | Incident runbook, service-level targets, monitoring, troubleshooting |
+| Development | [development/](development/) | CI/CD, testing, dashboard, monitoring |
+| Web3 | [web3/](web3/) | Setup, testing, FAQ |
 | Job material | [resume/](resume/) | Resumes, interview scripts, project narrative |
 | Archive | [archive/](archive/) | Frozen / superseded / speculative docs — not maintained |
 

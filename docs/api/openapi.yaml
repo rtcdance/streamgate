@@ -42,6 +42,12 @@ tags:
     description: Transcoding job management
   - name: Web3
     description: Blockchain RPC status
+  - name: Categories
+    description: Content category management
+  - name: Gating rules
+    description: Server-side NFT gating rules per content item
+  - name: Playback stats
+    description: Playback event recording and aggregate statistics
 
 paths:
   /health:
@@ -766,6 +772,255 @@ paths:
                 items:
                   $ref: "#/components/schemas/RPCStatus"
 
+  /categories:
+    get:
+      tags: [Categories]
+      summary: List categories
+      operationId: listCategories
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Category list
+    post:
+      tags: [Categories]
+      summary: Create category
+      operationId: createCategory
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug]
+              properties:
+                name: {type: string}
+                slug: {type: string}
+                description: {type: string}
+                parent_id: {type: string}
+      responses:
+        "201":
+          description: Created
+        "400":
+          description: Invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /categories/{id}:
+    get:
+      tags: [Categories]
+      summary: Get category
+      operationId: getCategory
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Category
+        "404":
+          description: Not found
+    put:
+      tags: [Categories]
+      summary: Update category
+      operationId: updateCategory
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                slug: {type: string}
+                description: {type: string}
+                parent_id: {type: string}
+      responses:
+        "200":
+          description: Updated
+    delete:
+      tags: [Categories]
+      summary: Delete category
+      operationId: deleteCategory
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "204":
+          description: Deleted
+
+  /categories/{id}/content:
+    get:
+      tags: [Categories]
+      summary: List content in category
+      operationId: listContentByCategory
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Content list
+
+  /content/{id}/categories/{catId}:
+    post:
+      tags: [Categories]
+      summary: Bind content to category
+      operationId: bindContentCategory
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: catId, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Bound
+    delete:
+      tags: [Categories]
+      summary: Unbind content from category
+      operationId: unbindContentCategory
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: catId, in: path, required: true, schema: {type: string}}
+      responses:
+        "204":
+          description: Unbound
+
+  /content/{id}/gating-rules:
+    get:
+      tags: [Gating rules]
+      summary: List gating rules for content
+      operationId: listGatingRules
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Rule list
+    post:
+      tags: [Gating rules]
+      summary: Create gating rule
+      operationId: createGatingRule
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contract_address]
+              properties:
+                contract_address: {type: string}
+                token_id: {type: string}
+                chain_id: {type: integer, format: int64}
+                standard: {type: string, enum: [ERC721, ERC1155]}
+                min_balance: {type: integer}
+      responses:
+        "201":
+          description: Created
+        "400":
+          description: Invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /gating-rules/{ruleId}:
+    put:
+      tags: [Gating rules]
+      summary: Update gating rule
+      operationId: updateGatingRule
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: ruleId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contract_address: {type: string}
+                token_id: {type: string}
+                chain_id: {type: integer, format: int64}
+                standard: {type: string, enum: [ERC721, ERC1155]}
+                min_balance: {type: integer}
+                is_active: {type: boolean}
+      responses:
+        "200":
+          description: Updated
+    delete:
+      tags: [Gating rules]
+      summary: Delete gating rule
+      operationId: deleteGatingRule
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: ruleId, in: path, required: true, schema: {type: string}}
+      responses:
+        "204":
+          description: Deleted
+
+  /stats/playback:
+    post:
+      tags: [Playback stats]
+      summary: Record playback event
+      operationId: recordPlaybackEvent
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content_id, event_type]
+              properties:
+                content_id: {type: string}
+                event_type: {type: string}
+                duration_seconds: {type: integer}
+      responses:
+        "201":
+          description: Recorded
+
+  /content/{id}/stats:
+    get:
+      tags: [Playback stats]
+      summary: Get content playback statistics
+      operationId: getContentStats
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Aggregated statistics
+
+  /stats/top:
+    get:
+      tags: [Playback stats]
+      summary: List top content by playback
+      operationId: listTopContent
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Ranked content list
+
 components:
   securitySchemes:
     bearerAuth:
@@ -849,11 +1104,14 @@ components:
 
     LoginRequest:
       type: object
-      required: [wallet, challenge_id, signature, chain_id]
+      required: [challenge_id, signature]
       properties:
         wallet:
           type: string
-          description: The same login subject used for the challenge
+          description: The same login subject used for the challenge (optional alias of address)
+        address:
+          type: string
+          description: Alias for wallet
         challenge_id:
           type: string
         signature:
@@ -862,6 +1120,7 @@ components:
         chain_id:
           type: integer
           format: int64
+          description: Optional; zero selects the server profile chain
 
     RegisterRequest:
       type: object
@@ -894,6 +1153,9 @@ components:
         token:
           type: string
           description: JWT access token
+        address:
+          type: string
+          description: Alias of wallet_address
         wallet_address:
           type: string
           description: Authoritative login subject, C for ERC-1271
@@ -948,75 +1210,95 @@ components:
 
     NFTVerifyRequest:
       type: object
-      required: [chain_id, contract_address, token_id, owner_address]
+      required: [contract]
       properties:
         chain_id:
           type: integer
           format: int64
-          example: 11155111
-        contract_address:
+          description: Zero selects the server profile chain
+        wallet:
           type: string
-          description: NFT contract address
-        token_id:
+          description: Wallet to verify
+        address:
           type: string
-          description: NFT token ID
+          description: Alias for wallet
         owner_address:
           type: string
-          description: Wallet address to verify ownership
+          description: Alias for wallet
+        contract:
+          type: string
+          description: NFT contract address (0x-prefixed 40-hex); required
+        contract_address:
+          type: string
+          description: Alias for contract
+        token_id:
+          type: string
+          description: Optional numeric token ID
 
     NFTVerifyResponse:
       type: object
       properties:
-        verified:
+        has_nft:
           type: boolean
-          description: Whether the wallet owns the NFT
+          description: Whether the wallet holds the required balance
         balance:
+          type: string
+          description: Balance as a decimal string (big.Int)
+        chain_id:
           type: integer
           format: int64
-          description: Token balance (for ERC-1155)
-        cached:
+        contract:
+          type: string
+        cache_hit:
           type: boolean
-          description: Whether result was from cache
+        bypass_cache:
+          type: boolean
 
     ContentCreate:
       type: object
-      required: [title]
       properties:
-        title:
-          type: string
-        description:
-          type: string
-        content_type:
-          type: string
-          enum: [video, audio, image, document, livestream]
-          default: video
-        nft_contract_address:
-          type: string
-          description: NFT contract required for access
+        title: {type: string}
+        description: {type: string}
+        type: {type: string, description: Content type, e.g. video}
+        url: {type: string}
+        thumbnail_url: {type: string}
+        duration: {type: integer}
+        size: {type: integer, format: int64}
+        metadata:
+          type: object
+          additionalProperties: true
 
     ContentUpdate:
       type: object
       properties:
-        title:
-          type: string
-        description:
-          type: string
+        title: {type: string}
+        description: {type: string}
+        type: {type: string}
+        url: {type: string}
+        thumbnail_url: {type: string}
+        duration: {type: integer}
+        size: {type: integer, format: int64}
+        metadata:
+          type: object
+          additionalProperties: true
 
     InitiateUploadRequest:
       type: object
-      required: [filename, file_size, chunk_size]
+      required: [filename, total_size, total_chunks]
       properties:
         filename:
           type: string
           description: Name of the file
-        file_size:
+        total_size:
           type: integer
           format: int64
           description: Size of the file in bytes
-        chunk_size:
+        total_chunks:
           type: integer
-          description: Size of each chunk in bytes
-          default: 5242880
+          description: Number of chunks the client will upload
+        content_type:
+          type: string
+          description: Optional MIME type (presigned variant)
 
     InitiateUploadResponse:
       type: object

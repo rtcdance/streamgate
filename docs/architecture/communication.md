@@ -21,11 +21,11 @@ flowchart TB
     subgraph HTTP["REST over HTTP (Gin)"]
         GW[api-gateway<br/>port from config, default :8080]
         MW[12-middleware stack<br/>logging, tracing, CORS,<br/>rate limit, drain, JWT,<br/>security headers, etc.]
-        ROUTES[48 handler files<br/>/api/v1/auth, /nft, /streaming,<br/>/transcode, /upload, /content]
+        ROUTES[25 handler files<br/>/api/v1/auth, /nft, /streaming,<br/>/transcode, /upload, /content]
     end
 
     subgraph GRPC["gRPC (microservice mode only)"]
-        GS[gRPC server :9090<br/>pkg/gateway/grpc_server.go<br/>1246 lines]
+        GS[gRPC server :9090<br/>pkg/gateway/grpc_server.go<br/>~1,400 lines]
         INT[Interceptors:<br/>logging, recovery, tracing,<br/>auth, rate limit, validation]
         HEALTH[Health protocol<br/>grpc.health.v1.Health]
         TLS[TLS certificate<br/>server-side auth]
@@ -58,17 +58,17 @@ flowchart TB
 
 ### HTTP (REST)
 
-`pkg/gateway/gateway.go:26-122` builds the Gin router. The pattern is:
+`pkg/gateway/gateway.go:22-233` (`SetupRouter`) builds the Gin router. The pattern is:
 
 1. `SetupRouter(cfg, log, opts...)` creates all dependencies via `provide*()` functions
-2. `setupMiddleware()` at line 124 applies the 12-middleware stack
-3. `registerRoutes()` at `pkg/gateway/routes.go:25` registers all routes
+2. `setupMiddleware()` at `pkg/gateway/gateway.go:235` applies the 12-middleware stack
+3. `registerRoutes()` at `pkg/gateway/routes.go:50` registers all routes
 
 In monolith mode, the api-gateway plugin calls `SetupRouter()` via the microkernel. In microservice mode, the api-gateway binary calls it directly, bypassing the kernel.
 
 ### gRPC
 
-`pkg/gateway/grpc_server.go` (1246 lines) implements:
+`pkg/gateway/grpc_server.go` (~1,400 lines) implements:
 
 - gRPC server with interceptors (logging, recovery, tracing, auth, rate limit, input validation)
 - Health protocol (`grpc.health.v1.Health`) for Kubernetes probes and Consul checks
@@ -105,7 +105,7 @@ Three token types circulate through the system:
 flowchart LR
     subgraph AUTH["Authentication Tokens"]
         JWT[JWT HS256<br/>2h lifetime<br/>wallet_address claim]
-        PT[Playback Token<br/>per-manifest HMAC<br/>short-lived]
+        PT[Playback capability<br/>HS256 JWT, ≤60s<br/>content + policy scoped]
         CN[Challenge Nonce<br/>16 bytes hex<br/>5min, one-time]
     end
 
@@ -123,12 +123,12 @@ flowchart LR
 | Token | Issuer | Validated by | Lifetime | Storage |
 |---|---|---|---|---|
 | JWT (HS256) | auth service (`pkg/service/auth_wallet.go`) | JWT middleware (`pkg/middleware/auth.go`) | 2h | Client localStorage |
-| Playback token | streaming service (`pkg/service/streamingsvc/`) | streaming service (`ServeSegment`) | Per-manifest | URL query param |
+| Playback capability | business authorizer / auth service (`GeneratePlaybackToken`) | playback middleware (`ValidatePlaybackToken`) | ≤60s, default 60s | URL query param |
 | Challenge nonce | auth service | auth service (`AuthenticateWithWallet`) | 5min, one-time | Redis or in-memory |
 
 ### Playback token design
 
-The playback token is registered **before** JWT middleware at `pkg/gateway/routes.go:52`:
+The segment route is registered on a group created **before** the global JWT middleware (`pkg/gateway/routes.go:125`, JWT at :128-129, routes at :388):
 
 ```go
 // Segment route must be registered before JWT middleware -- HLS.js sends
@@ -145,7 +145,7 @@ This allows the streaming service to serve segments to any HTTP client (includin
 
 ## 3. CORS Configuration
 
-`pkg/gateway/gateway.go:151`:
+`pkg/gateway/gateway.go:262`:
 
 ```go
 router.Use(middlewareSvc.CORSMiddleware(cfg.CORS.AllowedOrigins...))
@@ -154,7 +154,7 @@ router.Use(middlewareSvc.CORSMiddleware(cfg.CORS.AllowedOrigins...))
 Configured via `STREAMGATE_CORS_ORIGINS` env var or `config.yaml`. Default values:
 
 ```
-localhost:18000,localhost:18001,localhost:18080,localhost:28080,localhost:19090,localhost:29091
+localhost:3000,localhost:8080,localhost:18000,localhost:18080,localhost:19090,localhost:23000,localhost:28080,localhost:29090,localhost:29091
 ```
 
 The h5-demo SPA auto-detects the backend port at runtime. See `h5-demo/js/api.js`:
@@ -167,22 +167,22 @@ const ACCEPTANCE_BACKEND_PORTS = new Set(['18080', '18000', '18001', '19090', '2
 
 ## 4. Middleware Stack (12 Middlewares)
 
-Applied in order at `pkg/gateway/gateway.go:124-154`:
+Applied in order at `pkg/gateway/gateway.go:253-264`:
 
 | # | Middleware | File | Purpose |
 |---|---|---|---|
-| 1 | RequestIDMiddleware | `pkg/gateway/middleware.go` | X-Request-ID header injection |
+| 1 | RequestIDMiddleware | `pkg/gateway/errors.go:142` | X-Request-ID header injection |
 | 2 | RecoveryMiddleware | `pkg/middleware/recovery.go` | Panic recovery with structured logging |
 | 3 | RateLimitMiddleware | `pkg/middleware/ratelimit.go` | Global rate limiting (configurable req/min) |
 | 4 | DrainMiddleware | `pkg/core/graceful.go:33-47` | 503 during shutdown drain |
-| 5 | TraceIDMiddleware | `pkg/middleware/tracing.go` | OpenTelemetry trace ID propagation |
+| 5 | TraceIDMiddleware | `pkg/middleware/traceid.go` | OpenTelemetry trace ID propagation |
 | 6 | LoggingMiddleware | `pkg/middleware/logging.go` | Request/response logging with Zap |
-| 7 | SecurityHeadersMiddleware | `pkg/middleware/security.go` | CSP, HSTS, X-Frame-Options |
-| 8 | ContentTypeMiddleware | `pkg/middleware/content.go` | JSON content type enforcement |
-| 9 | RequestSizeLimitMiddleware | `pkg/middleware/size.go` | 10MB global body size limit |
+| 7 | SecurityHeadersMiddleware | `pkg/middleware/request_safety.go:78` | CSP, HSTS, X-Frame-Options |
+| 8 | ContentTypeMiddleware | `pkg/middleware/request_safety.go:14` | JSON content type enforcement |
+| 9 | RequestSizeLimitMiddleware | `pkg/middleware/request_safety.go:52` | 10MB global body size limit |
 | 10 | CORSMiddleware | `pkg/middleware/cors.go` | CORS from config |
 | 11 | TracingMiddleware | `pkg/middleware/tracing.go` | OpenTelemetry span per request |
-| 12 | PrometheusMiddleware | `pkg/gateway/gateway.go:156-168` | HTTP metrics: count, latency, status |
+| 12 | PrometheusMiddleware | `pkg/gateway/gateway.go:267` | HTTP metrics: count, latency, status |
 
 After the 12-middleware stack, routes are registered in two groups:
 

@@ -236,14 +236,14 @@ tail -f /var/log/postgresql/postgresql.log | grep "duration:"
 
 #### Diagnosis
 ```bash
-# Check cache hit rate
-curl http://localhost:8080/api/v1/metrics | jq '.metrics.cache_hit_rate'
+# Check cache hit rate (Prometheus text format; grep the counter)
+curl -s http://localhost:18080/metrics | grep nft_cache
 
-# Check CDN performance
-curl -I https://cdn.streamgate.io/content_123/manifest.m3u8
+# Check manifest delivery on the local stack
+curl -I -H "Authorization: Bearer $TOKEN" http://localhost:18080/api/v1/streaming/<content-id>/manifest.m3u8
 
-# Check segment delivery time
-time curl -o /dev/null https://cdn.streamgate.io/content_123/segment_1.ts
+# Check segment delivery time (playback_token comes from the manifest)
+time curl -o /dev/null 'http://localhost:18080/api/v1/streaming/<content-id>/segment/1?playback_token=<token>'
 ```
 
 #### Solution

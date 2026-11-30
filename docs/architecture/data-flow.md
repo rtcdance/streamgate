@@ -84,13 +84,13 @@ sequenceDiagram
         W->>BC: JSON-RPC eth_call
         BC-->>W: balance (big.Int)
         W-->>N: big.Int (0 or 1+)
-        N->>C: Set(wallet -> has_nft=true, TTL 5min)
+        N->>C: Set(wallet -> has_nft=true, TTL 60s)
     end
     N-->>G: {has_nft: true/false, balance: N}
     G-->>H: 200
 ```
 
-The NFT gate middleware (`pkg/middleware/nft_gate.go`) reuses the same cache. This means POST /api/v1/nft/verify and the streaming gate both check the same key with the same TTL -- preventing TOCTOU race conditions.
+The NFT gate middleware (`pkg/middleware/nft_gate.go`) reuses the same cache. Both use the same backend (`svc.NFTCacheBackend`), so verification and gating observe the same evidence; distinct challenges are made single-use atomically (see security invariant S6).
 
 ---
 
@@ -195,7 +195,7 @@ Creator                     API Gateway                  Storage               W
    |                            |                          |  PullSubscribe       |                     |
    |                            |                          |--------------------->| transcoder worker   |
    |                            |                          |                      | FFmpeg: input.mp4   |
-   |                            |                          |                      |  -> 240p/480p/720p  |
+   |                            |                          |                      |  -> 360p/480p/720p  |
    |                            |                          |                      |  -> 1080p .ts files |
    |                            |                          |                      |  -> .m3u8 manifest  |
    |                            |                          |-- PUT HLS output --->| MinIO (streamgate)  |
@@ -218,7 +218,7 @@ Creator                     API Gateway                  Storage               W
 
 - **Upload**: chunked resumable upload with magic byte detection (`pkg/gateway/upload_handlers.go`, 848 lines)
 - **Transcoding queue**: NATS JetStream with `TRANSCODING` stream and `transcoding-worker` consumer (`pkg/storage/nats_queue.go`)
-- **FFmpeg profiles**: 240p, 480p, 720p (default), 1080p -- configurable per content
+- **FFmpeg profiles**: 360p, 480p, 720p (default), 1080p, abr -- configurable per content
 - **Progress**: status events at 0-100% per profile, polled by h5-demo every 2s
 - **Cache invalidation**: post-transcode hook in `pkg/gateway/gateway.go:78-85` invalidates streaming LRU cache
 

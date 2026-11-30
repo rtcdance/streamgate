@@ -37,7 +37,7 @@ export ETH_RPC_URL="https://sepolia.infura.io/v3/YOUR_API_KEY"
 ## Production path
 
 `main.go` is intentionally a teaching artifact. The real StreamGate
-implementation lives in `pkg/web3/nft.go` and uses the production NFT
+implementation lives in `pkg/web3/nft/verifier.go` and uses the production NFT
 verification path (ERC-165 auto-detect, multicall batching, RPC failover,
 ownership cache with TTL).
 

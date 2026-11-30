@@ -96,13 +96,13 @@ select.input:focus{outline:none;border-color:var(--primary)}
     <div class="chain" id="middleware-chain">
       <span class="chain-item" id="m-http">HTTP Router<span class="tag">gin</span></span>
       <span class="chain-arrow">→</span>
-      <span class="chain-item" id="m-reqid">Request ID<span class="tag">errors.go:80</span></span>
+      <span class="chain-item" id="m-reqid">Request ID<span class="tag">errors.go:142</span></span>
       <span class="chain-arrow">→</span>
-      <span class="chain-item" id="m-jwt">JWT Auth<span class="tag">auth.go:31</span></span>
+      <span class="chain-item" id="m-jwt">JWT Auth<span class="tag">auth.go:217</span></span>
       <span class="chain-arrow">→</span>
-      <span class="chain-item" id="m-cb">Circuit Breaker<span class="tag">circuitbreaker.go:377</span></span>
+      <span class="chain-item" id="m-cb">Circuit Breaker<span class="tag">circuitbreaker.go:37</span></span>
       <span class="chain-arrow">→</span>
-      <span class="chain-item" id="m-nftgate">NFT Gate<span class="tag">nft_gate.go:57</span></span>
+      <span class="chain-item" id="m-nftgate">NFT Gate<span class="tag">nft_gate.go:241</span></span>
       <span class="chain-arrow">→</span>
       <span class="chain-item" id="m-handler">Handler<span class="tag">???</span></span>
     </div>
@@ -161,7 +161,7 @@ const SCENARIOS = {
   health: {
     req: () => ({method:'GET',url:API+'/health',headers:{}}),
     middleware: ['m-http','m-reqid'],
-    handlerFile: 'pkg/gateway/gateway.go:420',
+    handlerFile: 'pkg/gateway/nft_handlers.go:79',
     codePath: [
       'pkg/gateway/gateway.go → health route registered',
       'pkg/health/checker.go:249 → HTTPHandler',
@@ -185,7 +185,7 @@ const SCENARIOS = {
     middleware: ['m-http','m-reqid','m-jwt'],
     handlerFile: 'pkg/gateway/upload_handlers.go:131',
     codePath: [
-      'pkg/middleware/auth.go:31 → JWTAuthMiddleware validates JWT',
+      'pkg/middleware/auth.go:217 → JWTAuthMiddleware validates JWT',
       '  → extracts wallet_address from claims',
       'pkg/gateway/upload_handlers.go:131 → handleWholeFileUpload',
       '  → pkg/gateway/upload_handlers.go:138 wallet check',
@@ -213,7 +213,7 @@ const SCENARIOS = {
     middleware: ['m-http','m-reqid','m-jwt'],
     handlerFile: 'pkg/gateway/upload_handlers.go:131',
     codePath: [
-      'pkg/middleware/auth.go:31 → JWTAuthMiddleware',
+      'pkg/middleware/auth.go:217 → JWTAuthMiddleware',
       'pkg/gateway/upload_handlers.go:131 → handleWholeFileUpload',
       '  → pkg/gateway/upload_handlers.go:155 ext whitelist',
       '    → ".exe" NOT in allowedVideoExtensions → REJECT',
@@ -228,17 +228,17 @@ const SCENARIOS = {
       return {method:'GET',url:API+'/api/v1/nft/verify?contract=0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0&chain_id=31337',headers:{'Authorization':'Bearer '+t}};
     },
     middleware: ['m-http','m-reqid','m-jwt','m-cb'],
-    handlerFile: 'pkg/gateway/nft_handlers.go:55',
+    handlerFile: 'pkg/gateway/nft_handlers.go:79',
     codePath: [
-      'pkg/middleware/auth.go:31 → JWTAuthMiddleware',
-      'pkg/middleware/circuitbreaker.go:377 → CircuitBreakerMiddleware (failure tracking)',
-      'pkg/gateway/nft_handlers.go:55 → handleNFTVerify',
-      '  → pkg/web3/nft.go:75 VerifyNFTOwnership',
+      'pkg/middleware/auth.go:217 → JWTAuthMiddleware',
+      'pkg/middleware/circuitbreaker.go:37 → CircuitBreakerMiddleware (failure tracking)',
+      'pkg/gateway/nft_handlers.go:79 → handleNFTVerify',
+      '  → pkg/web3/nft/verifier.go:104 VerifyNFTOwnership',
       '    → ABI.Pack("ownerOf", tokenID) — encodes function call',
       '    → client.CallContract (eth_call RPC)',
-      '      → pkg/web3/chain.go:930 withChainClient (generics!)',
+      '      → pkg/web3/client.go:534 withChainClient (generics!)',
       '        → rate limiter check',
-      '        → pkg/web3/chain.go:1044 -> ethclient.CallContract',
+      '        → pkg/web3/chain.go:58 -> ethclient.CallContract',
       '        → latency recording + score update',
       '    → ABI.UnpackIntoInterface — decodes address from response',
       '    → compare recovered address vs. expected',
@@ -252,14 +252,14 @@ const SCENARIOS = {
       return {method:'GET',url:API+'/api/v1/streaming/demo/manifest.m3u8?contract=0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0&chain_id=31337',headers:{'Authorization':'Bearer '+t}};
     },
     middleware: ['m-http','m-reqid','m-jwt','m-nftgate'],
-    handlerFile: 'pkg/gateway/streaming_handlers.go:17',
+    handlerFile: 'pkg/gateway/streaming_handlers.go:408',
     codePath: [
-      'pkg/middleware/auth.go:31 → JWTAuthMiddleware (extracts wallet)',
-      'pkg/middleware/nft_gate.go:57 → NFTGateMiddleware',
+      'pkg/middleware/auth.go:217 → JWTAuthMiddleware (extracts wallet)',
+      'pkg/middleware/nft_gate.go:241 → NFTGateMiddleware',
       '  → resolveOwnership: check cache → miss → RPC call',
       '  → ownerOf at BlockTagSafe via chain.go CallContractAtBlock',
       '  → setCachedEntry with BlockNumber + BlockHash',
-      'pkg/gateway/streaming_handlers.go:17 → manifest handler',
+      'pkg/gateway/streaming_handlers.go:408 → manifest handler',
       '  → GeneratePlaybackToken (short-lived JWT)',
       '  → ListObjects (MinIO: streams/demo/)',
       '  → build HLS playlist with ?playback_token= URLs',

@@ -1,6 +1,6 @@
 # 70 — Glossary and Map
 
-> **Type:** reference · **Last verified:** 2026-10-21 @ `df253ef`
+> **Type:** reference · **Last verified:** 2026-11-30 @ `55455f3c`
 
 ## Project IDs
 
@@ -18,6 +18,9 @@
 | **Rule version** | Monotonic version of a content's rule set; bound into capabilities and read through the rule-version authority so a rule edit can invalidate authorization |
 | **Anchor** | The block (number + hash) at which ownership was proven; re-checked before renewal |
 | **Evidence age** | Maximum age of an ownership read before it must be re-fetched; default 5s |
+| **Contract wallet (ERC-1271)** | An on-chain account whose signatures are validated by its code. Login classifies it server-side at one pinned `safe` block; strict ABI/magic check, never an EOA fallback |
+| **Session lease / epoch** | A contract session's short access lease (≤60s, absolute lifetime ≤2h) plus a Redis-held epoch/JTI/proof version; refresh compares them atomically so revoked authority cannot be resurrected |
+| **W3** | The contract-wallet extension workstream (W3-01…W3-09) recorded in `TRANSITION_PLAN.md` §10; exit reached at r35 |
 | **Playback token / capability** | Short-lived JWT (`token_type=playback`, 60s default and ceiling) bound to wallet, content, rule version and optionally a session |
 | **Access token** | Ordinary login JWT with `token_type=access`; must never pass playback validation |
 | **Fail closed** | Errors and missing configuration deny access rather than allow it |
@@ -32,8 +35,10 @@
 ```
 cmd/monolith/streamgate/main.go         entry, plugin loading
 pkg/plugins/auth/plugin.go              auth plugin, route registration
-pkg/service/auth_wallet.go              wallet sign-in, playback tokens
-pkg/web3/signature/                     EIP-191 / EIP-712 / SIWE verification
+pkg/service/auth_wallet.go              wallet sign-in (EOA), playback tokens
+pkg/service/auth_contract_wallet.go     contract-wallet (ERC-1271) sessions, lease
+pkg/storage/wallet_session.go           epoch / JTI / proof-version compare
+pkg/web3/signature/                     EIP-191 / EIP-712 / SIWE / EIP-1271 verification
 pkg/middleware/nft_gate.go              gate, rule resolution, fail-closed policy
 pkg/middleware/playback_token_auth.go   capability validation ahead of JWT
 pkg/web3/nft/verifier.go                ownership, ERC-165 detection
@@ -54,4 +59,4 @@ pkg/service/transcoding/transcoding.go  FFmpeg pipeline and worker pool
 | Operations | `docs/operations/` |
 | Web3 guidance | `docs/web3/` |
 | Skills | `skills/INDEX.md` |
-| Contracts | `contracts/src/` — `DemoNFT.sol`, `DemoERC1155.sol`, `ContentRegistry.sol` |
+| Contracts | `contracts/src/` — `DemoNFT.sol`, `DemoERC1155.sol`, `ContentRegistry.sol`, `Study1271Wallet.sol` (ERC-1271 fixture) |

@@ -49,7 +49,7 @@
 │   └─→ make deploy-monolith         (7 容器, 30 秒)
 │
 ├─ 想体验完整微服务架构
-│   └─→ make deploy-microservices    (15 容器, 2-3 分钟)
+│   └─→ make deploy-microservices    (16 容器, 2-3 分钟)
 │
 └─ 两个都要,模拟真实生产环境
     └─→ make fullchain-deploy        (17 容器, 5 分钟)
@@ -58,7 +58,7 @@
 | 模式 | 容器数 | API 端口 | 前端端口 | 适合 |
 |------|-------|---------|---------|------|
 | **Monolith** | 7 | `:18080` | `:18000` | 本地开发、面试演示、单机 demo |
-| **Microservices** | 15 | `:28080` (api-gateway) | `:18001` | 模拟生产、压测、服务级调试 |
+| **Microservices** | 16 | `:28080` (api-gateway) | `:18001` | 模拟生产、压测、服务级调试 |
 | **Fullchain (Dual)** | 17 | `:18080` + `:28080` | `:18000` + `:18001` | 同时演示两种模式 |
 
 > 💡 **不确定选哪个?默认选 monolith** — 更快、更简单,功能完全一致。
@@ -100,7 +100,7 @@ curl http://localhost:18080/health  # 应该返回 {"status":"ok",...}
 ### 其它模式命令
 
 ```bash
-make deploy-microservices    # 微服务 (15 容器,API 端口 :28080)
+make deploy-microservices    # 微服务 (16 容器,API 端口 :28080)
 ./scripts/verify-deploy.sh microservices
 
 make fullchain-deploy        # 双模式一起跑 (17 容器, :18080 + :28080)
@@ -322,7 +322,7 @@ lsof -i :18080              # 找占用 18080 的进程
 - **微服务深入**:`docs/architecture/microservices.md`
 - **生产部署 (K8s)**:`deploy/k8s/`
 - **故障排查**:`docs/operations/troubleshooting-guide.md`
-- **Web3 集成**:`docs/development/web3-integration-guide.md`
+- **Web3 指南**:`docs/web3/`（环境搭建、测试、FAQ）
 
 ---
 

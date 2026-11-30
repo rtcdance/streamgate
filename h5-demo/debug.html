@@ -60,7 +60,7 @@ h1{font-size:20px;margin-bottom:4px;color:var(--sand);font-weight:700}
   <div class="card active" id="s-health">
     <h2>🏥 Health Check <span class="tag tag-file">gateway/gateway.go</span></h2>
     <p class="desc">The simplest code path: no auth, no DB. Starts at the Gin router, returns JSON.</p>
-    <div class="breakpoint-hint"><strong>📍 Breakpoints:</strong> <code>pkg/gateway/gateway.go:420</code> (health handler), <code>pkg/gateway/errors.go:47</code> (abortWithError)</div>
+    <div class="breakpoint-hint"><strong>📍 Breakpoints:</strong> <code>pkg/gateway/routes.go:187</code> (infrastructure routes incl. /health), <code>pkg/gateway/errors.go:77</code> (abortWithError)</div>
     <div class="code-hint"><strong>Code path:</strong> Gin router → <code>pkg/gateway/gateway.go</code> health handler → <code>pkg/health/checker.go:249</code> → check functions</div>
     <div class="action-row"><button class="btn btn-primary" onclick="callAPI('GET','/health','health')">Send Health Check</button></div>
     <div class="timeline" id="tl-health"></div>
@@ -70,18 +70,18 @@ h1{font-size:20px;margin-bottom:4px;color:var(--sand);font-weight:700}
   <div class="card" id="s-auth">
     <h2>🔐 Wallet Auth Flow <span class="tag tag-file">gateway/auth_handlers.go</span></h2>
     <p class="desc">Challenge → EIP-191 signature → JWT. Uses the Anvil test account (no MetaMask needed).</p>
-    <div class="breakpoint-hint"><strong>📍 Breakpoints:</strong> <code>pkg/gateway/auth_handlers.go:70</code> (challenge), <code>pkg/web3/signature.go:37</code> (VerifySignature), <code>pkg/gateway/auth_handlers.go:120</code> (login)</div>
-    <div class="code-hint"><strong>Code path:</strong> challenge handler → <code>pkg/service/auth_wallet.go:409</code> GenerateWalletChallenge → verify handler → <code>pkg/web3/signature.go:68</code> SigToPub → <code>pkg/service/auth_wallet.go:546</code> generateWalletToken</div>
+    <div class="breakpoint-hint"><strong>📍 Breakpoints:</strong> <code>pkg/gateway/auth_handlers.go:45</code> (handleAuthChallenge), <code>pkg/web3/signature/verifier.go:53</code> (VerifySignature), <code>pkg/gateway/auth_handlers.go:91</code> (handleAuthLogin)</div>
+    <div class="code-hint"><strong>Code path:</strong> challenge handler → <code>pkg/service/auth_wallet.go:99</code> GenerateWalletChallenge → verify handler → <code>pkg/web3/signature/verifier.go:53</code> ECDSA recovery → <code>pkg/service/auth_wallet.go:304</code> generateWalletToken</div>
     <div class="action-row"><button class="btn btn-primary" onclick="runAuthFlow()">Run Auth Flow</button></div>
     <div class="timeline" id="tl-auth"></div>
   </div>
 
   <!-- Step 3: NFT -->
   <div class="card" id="s-nft">
-    <h2>🪙 NFT Verification <span class="tag tag-file">web3/nft.go</span></h2>
+    <h2>🪙 NFT Verification <span class="tag tag-file">web3/nft/verifier.go</span></h2>
     <p class="desc">EVM contract call via ABI-encoded data. Demonstrates eth_call, ABI.Pack/Unpack, and error handling.</p>
-    <div class="breakpoint-hint"><strong>📍 Breakpoints:</strong> <code>pkg/web3/nft.go:75</code> (VerifyNFTOwnership), <code>pkg/web3/nft.go:92-96</code> (ABI.Pack), <code>pkg/web3/nft.go:127</code> (result validation)</div>
-    <div class="code-hint"><strong>Code path:</strong> NFT handler → <code>pkg/gateway/nft_handlers.go:55</code> → <code>pkg/web3/nft.go:100</code> CallContractAtBlock → ABI decode → address comparison</div>
+    <div class="breakpoint-hint"><strong>📍 Breakpoints:</strong> <code>pkg/web3/nft/verifier.go:104</code> (VerifyNFTOwnership), <code>pkg/web3/nft/verifier.go:104-148</code> (ABI.Pack), <code>pkg/web3/nft/verifier.go:104-148</code> (decode + owner compare)</div>
+    <div class="code-hint"><strong>Code path:</strong> NFT handler → <code>pkg/gateway/nft_handlers.go:79</code> (handleNFTVerify) → <code>pkg/web3/chain.go:46</code> CallContractAtBlock → ABI decode → address comparison</div>
     <div class="action-row"><button class="btn btn-primary" onclick="callNFT()">Verify NFT</button></div>
     <div class="timeline" id="tl-nft"></div>
   </div>
@@ -153,7 +153,7 @@ h1{font-size:20px;margin-bottom:4px;color:var(--sand);font-weight:700}
   <div class="card" id="s-play">
     <h2>🎬 Protected Playback <span class="tag tag-file">gateway/streaming_handlers.go</span></h2>
     <p class="desc">NFT-gated HLS manifest delivery. Requires valid JWT + NFT ownership.</p>
-    <div class="breakpoint-hint"><strong>📍 Breakpoints:</strong> <code>pkg/middleware/nft_gate.go:57</code> (NFTGateMiddleware), <code>pkg/gateway/streaming_handlers.go:17</code> (manifest handler), <code>pkg/gateway/streaming_handlers.go:59</code> (segment handler)</div>
+    <div class="breakpoint-hint"><strong>📍 Breakpoints:</strong> <code>pkg/middleware/nft_gate.go:241</code> (NFTGateMiddleware), <code>pkg/gateway/streaming_handlers.go:408</code> (manifest routes), <code>pkg/gateway/streaming_handlers.go:823</code> (segment routes)</div>
     <div class="code-hint"><strong>Code path:</strong> JWTAuthMiddleware → NFTGateMiddleware → manifest handler → <code>authService.GeneratePlaybackToken</code> → <code>objStorage.ListObjects</code></div>
     <div class="row">
       <div class="form-group"><label>Content ID</label><input type="text" id="play-cid" class="input" placeholder="content_id from upload"></div>
@@ -285,7 +285,7 @@ async function runAuthFlow() {
 
   // Verify
   const r2 = await fetch(API+'/api/v1/auth/verify',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+TOKEN},body:JSON.stringify({address:ANVIL_ADDR,challenge_id:d1.challenge_id,signature:'0x'+'0'.repeat(130)})});
-  tl('auth',[`✓ verify endpoint: ${r2.status} (signature may be invalid, that's OK)`,`  → pkg/web3/signature.go:37 VerifySignature`]);
+  tl('auth',[`✓ verify endpoint: ${r2.status} (signature may be invalid, that's OK)`,`  → pkg/web3/signature/verifier.go:53 VerifySignature`]);
 }
 
 // Step 3: NFT
@@ -514,7 +514,7 @@ async function requestManifest() {
   const manifestUrl = API+`/api/v1/streaming/${cid}/manifest.m3u8?contract=0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0&chain_id=31337`;
   const r = await fetch(manifestUrl,{headers:{'Authorization':'Bearer '+TOKEN}});
   const t = await r.text();
-  tl('play',[`→ GET /api/v1/streaming/${cid}/manifest.m3u8`,`  → pkg/middleware/auth.go:31 JWTAuthMiddleware (JWT validation)`,`  → pkg/middleware/nft_gate.go:57 NFTGateMiddleware (NFT check)`,`  → pkg/gateway/streaming_handlers.go:17 manifest handler`,`✓ ${r.status}: ${t.slice(0,160)}`]);
+  tl('play',[`→ GET /api/v1/streaming/${cid}/manifest.m3u8`,`  → pkg/middleware/auth.go:217 JWTAuthMiddleware (JWT validation)`,`  → pkg/middleware/nft_gate.go:241 NFTGateMiddleware (NFT check)`,`  → pkg/gateway/streaming_handlers.go:408 manifest handler`,`✓ ${r.status}: ${t.slice(0,160)}`]);
   if (!r.ok) return;
 
   // Show player area
