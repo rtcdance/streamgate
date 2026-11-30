@@ -218,4 +218,4 @@ The auto-mint feature is available on steps 2-3. After minting, proceed to NFT v
 - [DEPLOY.md](../../DEPLOY.md) - Deployment instructions for all modes
 - [architecture/data-flow.md](../architecture/data-flow.md) - Auth, NFT, streaming data flow
 - [ARCHITECTURE.md](../ARCHITECTURE.md) - System architecture overview
-- [docs/development/monitoring-infrastructure.md](monitoring-infrastructure.md) - Current observability state
+- [docs/operations/monitoring.md](../operations/monitoring.md) - Current observability state

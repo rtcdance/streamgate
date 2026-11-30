@@ -421,4 +421,4 @@ The acceptance controller imports the original CI archives and verifies image ID
 5. **8 microservice HTTP servers are untested in CI** — the per-service binaries (`cmd/microservices/{auth,cache,metadata,monitor,streaming,transcoder,upload,worker}/main.go`) may not have been run end-to-end.
 6. **ERC-4337 types are defined but not wired** — `pkg/web3/account_abstraction.go` exists but isn't called from any handler. P2 feature.
 
-See [archive/advanced/IMPLEMENTATION_ROADMAP.md](archive/advanced/IMPLEMENTATION_ROADMAP.md) for the historical tech-debt list; live status is tracked in `TRANSITION_PLAN.md`.
+Historical tech debt is recorded in `TRANSITION_PLAN.md`; live status is tracked there too.
