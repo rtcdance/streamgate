@@ -5,6 +5,29 @@ All notable changes to StreamGate are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.7] — 2026-11-18
+
+### Added
+
+- **ERC-1271 contract-wallet sign-in (W3).** Login classifies the wallet on its configured
+  chain against one pinned `safe` block, verifies strictly through the ERC-1271 ABI/magic
+  value and never falls back to EOA recovery (`pkg/web3/signature/account.go`,
+  `eip1271.go`, `pkg/service/auth_contract_wallet.go`).
+- **Contract sessions with revalidated short leases.** Access lease ≤60s, absolute lifetime
+  ≤2h; refresh compares session epoch, JTI and proof version atomically in Redis
+  (`pkg/storage/wallet_session.go`). Playback capabilities never outlive the credential that
+  minted them and add no per-segment RPC call.
+- `Study1271Wallet.sol` fixture wallet and its Foundry tests (`contracts/src/`,
+  `contracts/test/Study1271Wallet.t.sol`).
+
+### Verified
+
+- Same-candidate CI and the nine-stage Docker gate on frozen candidate `d267ad44`
+  (CI run 42548083086, 55/55). Public Sepolia round r35: six real transactions, dual-RPC
+  five-phase oracles, and 6/6 browser playback/revocation modes for EOA and ERC-1271
+  wallets across monolith and api-gateway. Remaining `controls` items stay BLOCKED — see
+  `TRANSITION_PLAN.md` §10 and README for the exact boundary.
+
 ## [1.0.6] — 2026-10-11
 
 ### Security
