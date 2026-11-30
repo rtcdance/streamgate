@@ -212,7 +212,7 @@ Core authentication, NFT verification, and streaming pipeline — implemented an
 - [x] **Single-use challenge nonce (TOCTOU protection)** — atomic Redis Lua consumption; a challenge cannot be replayed
 - [x] **HLS Streaming** — Manifest generation + per-user playback tokens
 - [x] **Video Upload** — Chunked resumable upload with integrity checks
-- [x] **FFmpeg Transcoding** — Multi-profile HLS/DASH with worker pool
+- [x] **FFmpeg Transcoding** — Multi-profile HLS (360p/480p/720p/1080p + abr) with worker pool
 - [~] **Multi-chain EVM** — Ethereum, Polygon, BSC, Arbitrum, Optimism with RPC failover.
   **Acceptance is narrower than the chain list**: the end-to-end evidence (real nodes, pinned
   block, hash re-check, endpoint failover, reorg) is run against a local Anvil chain only

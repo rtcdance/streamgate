@@ -20,7 +20,7 @@ flowchart TB
 
     subgraph HTTP["REST over HTTP (Gin)"]
         GW[api-gateway<br/>port from config, default :8080]
-        MW[12-middleware stack<br/>logging, tracing, CORS,<br/>rate limit, drain, JWT,<br/>security headers, etc.]
+        MW[12-middleware stack<br/>recovery, rate limit, drain, trace/request ID,<br/>logging, security headers, content type, body size,<br/>CORS, tracing, metrics]
         ROUTES[25 handler files<br/>/api/v1/auth, /nft, /streaming,<br/>/transcode, /upload, /content]
     end
 
@@ -128,18 +128,24 @@ flowchart LR
 
 ### Playback token design
 
-The segment route is registered on a group created **before** the global JWT middleware (`pkg/gateway/routes.go:125`, JWT at :128-129, routes at :388):
+The streaming group is created **before** the global JWT middleware, so its chain is
+`[PlaybackTokenAuth, JWT, NFTGate]` (`pkg/gateway/routes.go:125` creates the group,
+`:128-129` adds JWT, `:388-389` registers the media routes):
 
 ```go
-// Segment route must be registered before JWT middleware -- HLS.js sends
-// segment requests without an Authorization header, using playback_token
-// query param for auth instead.
-RegisterStreamingSegmentRoute(router, log, svc.AuthService, svc.SegmentStorage, ...)
-
-router.Use(middleware.JWTAuthMiddleware(jwtConfig, log))
+streamGroup := router.Group("/")
+streamGroup.Use(playbackAuth)                 // validates ?playback_token= if present
+router.Use(middleware.JWTAuthMiddleware(...)) // global
+streamGroup.Use(middleware.JWTAuthMiddleware(...))
+// ... gate config, then:
+RegisterStreamingSegmentRoute(streamGroup, ...)
+RegisterStreamingRoutes(streamGroup, ...)
 ```
 
-This allows the streaming service to serve segments to any HTTP client (including CDN edge caches and raw `<video>` elements) without requiring JWT flow.
+JWT stays in the chain, but it accepts a validated capability when the request carries no
+`Authorization` header (`pkg/middleware/auth.go:243`); a capability's presence alone never
+skips it. The gate then passes non-playlist media through without a chain query, so any
+plain HTTP client — CDN edge cache or raw `<video>` element — can fetch segments.
 
 ---
 
@@ -187,7 +193,7 @@ Applied in order at `pkg/gateway/gateway.go:253-264`:
 After the 12-middleware stack, routes are registered in two groups:
 
 - **Public** (before JWT): `/auth/challenge`, `/auth/login`, `/auth/register`, `/auth/refresh`, `/web3/rpc-status`, `/web3/supported-chains`, `/health`, `/ready`, `/metrics`, `/docs`
-- **Segment route** (before JWT, special): `/streaming/:id/segment/:seg` with playback token auth
+- **Segment route** (streaming chain, capability is the credential): `/streaming/:id/:seg`
 - **Protected** (after JWT): all other `/api/v1/*` routes with NFT gate on streaming, transcode, upload
 
 ---

@@ -39,16 +39,16 @@ grpcServer := gateway.SetupGRPCServer(cfg, log)
 
 See `pkg/plugins/api/gateway.go` (236 lines, plus `ratelimit.go` 159; named `gateway.go` not `plugin.go`). It bypasses plugin registration entirely because:
 
-1. The gateway owns all 48 REST handler files -- it needs direct access to `gateway.SetupRouter()`
+1. The gateway serves all 25 REST handler files -- it needs direct access to `gateway.SetupRouter()`
 2. It runs dual HTTP + gRPC servers, which the microkernel doesn't natively support
 3. It doesn't register with Consul (it IS the gateway; other services register with it)
 4. No factory indirection is needed -- there is only one gateway per deployment
 
-The other 8 services use a standard pattern: create kernel, register one plugin, start, wait.
+The other 7 services use a standard pattern: create kernel, register one plugin, start, wait.
 
 ---
 
-## 3. Why the Other 8 Use 89-Line Boilerplate
+## 3. Why the Other 7 Use 99-Line Boilerplate
 
 Every non-gateway `main.go` follows this pattern:
 
@@ -78,7 +78,7 @@ func main() {
 }
 ```
 
-This is 76 lines of boilerplate per binary, 608 lines total across 8 services. The helper `core.RunMicroservice()` (`pkg/core/microservice.go:19-73`) would reduce each to ~5 lines, but no binary calls it.
+This is ~76 lines of boilerplate per binary, ~530 lines total across the 7 standard services. The helper `core.RunMicroservice()` (`pkg/core/microservice.go:19-73`) would reduce each to ~5 lines, but no binary calls it.
 
 ---
 
@@ -94,7 +94,7 @@ Dedicated cache service. Provides distributed caching for NFT ownership results,
 Content metadata CRUD. Manages video titles, descriptions, tags, categories, and gating rules. Backed by PostgreSQL.
 
 ### monitor
-Operational monitoring service. Exposes `/health`, `/ready`, `/metrics`, and `/health/live` endpoints for Kubernetes probes and Prometheus scraping.
+Operational monitoring service. Exposes `/health`, `/ready`, `/metrics`, and `/health/live` endpoints for probes and manual scraping (no Prometheus in the stack).
 
 ### streaming
 HLS manifest generation and segment delivery. Generates `.m3u8` playlists, serves `.ts` segments with playback token validation. Uses LRU cache for manifest responses. Entry: `pkg/service/streamingsvc/`.
@@ -103,7 +103,7 @@ HLS manifest generation and segment delivery. Generates `.m3u8` playlists, serve
 FFmpeg transcoding orchestration. Submits jobs to the NATS transcoding queue, monitors progress, updates task status. Supports profiles 360p, 480p, 720p (default), 1080p and abr. Entry: `pkg/service/transcoding/`.
 
 ### upload
-Chunked resumable video upload. Handles single-file and multi-part uploads with magic byte detection, integrity checks, and MinIO storage. Entry: `pkg/gateway/upload_handlers.go` (848 lines).
+Chunked resumable video upload. Handles single-file and multi-part uploads with magic byte detection, integrity checks, and MinIO storage. Entry: `pkg/gateway/upload_handlers.go` (880 lines).
 
 ### worker
 Background task worker. Pulls transcoding jobs from the NATS JetStream queue (`TRANSCODING` stream, `transcoding-worker` consumer), executes FFmpeg, reports progress via status events. Entry: `pkg/storage/nats_queue.go`.

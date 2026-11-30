@@ -75,9 +75,8 @@ Key behavior of the nginx proxy (`deploy/nginx/default.conf`):
 
 | File | Purpose |
 |------|---------|
-| `h5-demo/index.html` (577 lines) | Main SPA with 7-step acceptance flow |
+| `h5-demo/index.html` (590 lines) | Main SPA with 7-step acceptance flow |
 | `h5-demo/flow.html` (433 lines) | Simplified user flow: upload then watch |
-| `h5-demo/flow.html` | Interactive end-to-end flow walkthrough |
 | `h5-demo/debug.html` | Debug information panel |
 | `h5-demo/trace.html` | Request trace viewer |
 | `h5-demo/playground.html` | API playground for experimenting |

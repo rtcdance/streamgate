@@ -3,7 +3,7 @@
 > **Date**: 2026-06-05
 > **Source**: Code analysis of `pkg/core/` and `pkg/plugins/`
 > **Status**: Single source of truth for plugin system design
-> **Last verified against**: `master` branch (commit `96beacf`)
+> **Last verified against**: re-verified 2026-11-30 @ `f0eedb58`
 
 This document is a deep-dive into the microkernel and plugin system. It supplements the master architecture doc ([ARCHITECTURE.md](../ARCHITECTURE.md)) which provides the system-wide view. See also [microservices.md](microservices.md) for how plugins map to binaries.
 
@@ -35,9 +35,9 @@ type Plugin interface {
 flowchart TB
     subgraph START["kernel.Start(ctx)"]
         S1[topoSort plugins by DependsOn]
-        S2[For each plugin in order: Init]
-        S3[For each plugin in order: Start]
-        S4[Register with Consul<br/>microservice mode only]
+        S2[Register with Consul<br/>microservice mode only]
+        S3[For each plugin in order: Init]
+        S4[For each plugin in order: Start]
         S1 --> S2 --> S3 --> S4
     end
 
@@ -184,9 +184,9 @@ Selection happens in `NewMicrokernel()` at `pkg/core/microkernel.go:93-153`:
 `pkg/core/graceful.go:22-104` implements the drain pattern (state flag + middleware + graceful shutdown):
 
 1. `drainState` is a package-level `atomic.Bool` -- line 17
-2. `SetDraining()` flips it to true -- line 28-31
-3. `DrainMiddleware()` returns a Gin middleware that responds 503 when draining -- lines 33-47
-4. `GracefulShutdown()` blocks on signal, drains with timeout (default 30s), second signal forces exit -- lines 56-94
+2. `SetDraining()` flips it to true -- lines 29-33
+3. `DrainMiddleware()` returns a Gin middleware that responds 503 when draining -- lines 46-63
+4. `GracefulShutdown()` blocks on signal, drains with timeout (default 30s), second signal forces exit -- lines 66-104
 
 This is wired into the kernel's `Shutdown()` method. The drain is set BEFORE shutdown begins, so in-flight requests complete but new requests get 503.
 
@@ -201,7 +201,7 @@ This is wired into the kernel's `Shutdown()` method. The drain is set BEFORE shu
 - Kernel creation and plugin registration
 - Signal-based graceful shutdown
 
-**No binary calls it.** All 9 microservices write the boilerplate manually. This is tracked as tech debt in the master architecture doc (Section 11, item 1).
+**No binary calls it.** The 7 standard services write the boilerplate manually; api-gateway and transcoder are custom by design. This is tracked as tech debt in the master architecture doc (Section 11, item 1).
 
 ---
 

@@ -1,6 +1,6 @@
 # 00 — Charter
 
-> **Type:** identity · **Last verified:** 2026-11-30 @ `55455f3c`
+> **Type:** identity · **Last verified:** 2026-11-30 @ `f0eedb58`
 
 ## What StreamGate is
 

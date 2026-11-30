@@ -1,6 +1,6 @@
 # 10 — Architecture
 
-> **Type:** architecture · **Last verified:** 2026-11-30 @ `55455f3c`
+> **Type:** architecture · **Last verified:** 2026-11-30 @ `f0eedb58`
 > **Authority:** `docs/ARCHITECTURE.md` and the code. This file is the recall summary.
 
 ## Shape
@@ -39,6 +39,12 @@ routes.go
 ```
 
 The asymmetry is deliberate: playback is cheap, renewal is strict. See D-007.
+
+JWT stays in the chain: a validated capability is accepted **in place of** the
+Authorization header (`pkg/middleware/auth.go:243`), and a capability's presence alone never
+skips JWT (`:230`). Missing or invalid capability → 401 before any storage read; the gate
+fails closed (`403 GATING_REQUIRED` when no rule applies, 5xx on resolver error) and passes
+non-playlist media through without a chain query.
 
 ## Layering rules
 

@@ -40,7 +40,7 @@ flowchart LR
     NM -.->|proxies| M
 ```
 
-Every HTTP-exposed service has 4 standard endpoints. None of them feed into a monitoring pipeline.
+The per-service servers expose all 4 standard endpoints; the api-gateway Gin router exposes 3 (`/health`, `/ready`, `/metrics` — no `/health/live`). None of them feed into a monitoring pipeline.
 
 ---
 
@@ -50,7 +50,7 @@ Every HTTP-exposed service has 4 standard endpoints. None of them feed into a mo
 |---|---|---|
 | `/health` | `pkg/gateway/routes.go:222` | Returns 200 if the process is running. No dependency checks. |
 | `/ready` | Same file | Returns 200 if all dependencies (DB, Redis, MinIO, NATS, chain RPC) are reachable. Returns 503 otherwise. |
-| `/health/live` | Same file | Kubernetes liveness probe. Returns 200 if the Goroutine pool is healthy. |
+| `/health/live` | `pkg/plugins/*/server.go` (per-service mux); the kernel probes it | Liveness probe. Returns 200 if the process loop is healthy. |
 | `/metrics` | Same file | Prometheus text format via `promhttp.Handler()`. Exposes Go runtime metrics + custom RED metrics. |
 
 The nginx configuration at `deploy/nginx/` proxies `/metrics` to prevent direct exposure of the Go metrics endpoint and to add basic auth if configured.

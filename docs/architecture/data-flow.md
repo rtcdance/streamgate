@@ -46,7 +46,7 @@ sequenceDiagram
         Note over A,W: Routes by wallet type:<br/>EIP-191, EIP-712, SIWE, Solana ed25519
         W-->>A: valid
         A->>A: Generate JWT (HS256, 2h, wallet_address claim)
-        A-->>G: {jwt_token}
+        A-->>G: {token, wallet_address, expires_at}
         G-->>H: 200
     end
 ```
@@ -114,11 +114,11 @@ sequenceDiagram
     Note over H,G: Authorization: Bearer JWT
     G->>J: Validate JWT
     J-->>G: wallet_address from claims
-    G->>NF: Check NFT ownership
-    NF->>NF: Verify cached NFT status (wallet, content gating rule)
-    alt No NFT
-        NF-->>G: 403 Forbidden
-        G-->>H: 403
+    G->>NF: Resolve server-side gating rules for content
+    NF->>NF: Read evidence (cache <=60s, freshness bound 5s)
+    alt No rules / not holding / resolver error
+        NF-->>G: 403 GATING_REQUIRED (or 5xx on error — fail closed)
+        G-->>H: denied
     else Has NFT
         NF-->>G: pass
         G->>S: GenerateManifest(contentID, wallet)
@@ -129,7 +129,7 @@ sequenceDiagram
             S->>S: Read HLS from MinIO
             S->>C: store in LRU cache
         end
-        S->>S: Inject playback token
+        S->>S: Mint playback capability and embed it per segment URL
         S-->>G: manifest.m3u8 text
         G-->>H: 200 manifest.m3u8
     end
@@ -139,9 +139,10 @@ The manifest contains segment URLs with short-lived playback tokens. The token r
 
 ---
 
-## 4. HLS Segment Delivery (Playback Token, No JWT)
+## 4. HLS Segment Delivery (Playback Capability, No Authorization Header)
 
-Entry: `pkg/gateway/routes.go:52` -- the segment route is registered **before** JWT middleware. This is intentional.
+Entry: `pkg/gateway/routes.go:388` -- media routes live on the streaming group whose chain is
+`[PlaybackTokenAuth, JWT, NFTGate]`; JWT accepts the validated capability when no header is sent.
 
 ```mermaid
 sequenceDiagram
@@ -152,20 +153,23 @@ sequenceDiagram
 
     H->>G: GET /api/v1/streaming/:id/segment/001.ts
     Note over H,G: ?playback_token=abc123<br/>No Authorization header
-    Note over G: Route registered BEFORE JWT middleware<br/>so JWT is never checked for segments
-    G->>S: ServeSegment with playback token
-    S->>S: Validate playback token (HMAC, expiry)
-    alt Token invalid or expired
-        S-->>G: 403
-        G-->>H: 403
-    else Token valid
+    Note over G: Same streaming chain: PlaybackTokenAuth → JWT → NFTGate.<br/>JWT accepts the validated capability when no header is sent.
+    G->>G: PlaybackTokenAuth validates the capability<br/>(HS256 JWT, token_type=playback, wallet+content bound)
+    alt Capability missing, invalid or expired
+        G-->>H: 401 (rejected before any storage read)
+    else Capability valid
+    G->>S: ServeSegment (JWT + gate pass-through)
+    S->>S: No chain query for media delivery
         S->>S: Read .ts from MinIO
         S-->>G: video/MP2T data
         G-->>H: 200 .ts segment
     end
 ```
 
-This design enables CDN-friendly segment delivery. The playback token is a short-lived HMAC-signed string that the streaming service validates independently of the auth service.
+This design enables CDN-friendly segment delivery. The capability is a short-lived HS256 JWT
+(`token_type=playback`, at most 60s) bound to wallet, content and rule version; the playback
+middleware validates it before the request reaches storage, and its presence alone never
+authorizes anything.
 
 ---
 
@@ -178,7 +182,8 @@ Creator                     API Gateway                  Storage               W
    |                            |                          |                      |                     |
    | POST /api/v1/upload/init   |                          |                      |                     |
    |--------------------------->|                          |                      |                     |
-   | {filename, size, type}     |                          |                      |                     |
+   | {filename, total_size,     |                          |                      |                     |
+   |  total_chunks}             |                          |                      |                     |
    |<-- {upload_id, chunk_size}-|                          |                      |                     |
    |                            |                          |                      |                     |
    | POST /api/v1/upload/chunk  |                          |                      |                     |
@@ -187,10 +192,11 @@ Creator                     API Gateway                  Storage               W
    |<-- 200 --------------------|<-------------------------|                      |                     |
    | (repeat for all chunks)    |                          |                      |                     |
    |                            |                          |                      |                     |
-   | POST /upload/:id/complete  |                          |                      |                     |
+   | POST /api/v1/upload/:id/   |                          |                      |                     |
+   |      complete              |                          |                      |                     |
    |--------------------------->|-- Merge chunks -------->| MinIO (input bucket)  |                     |
    |                            |-- Enqueue transcode --->| NATS JetStream        |                     |
-   |<-- {content_id} -----------|                          |                      |                     |
+   |<-- {upload_id, status} ----|                          |                      |                     |
    |                            |                          |                      |                     |
    |                            |                          |  PullSubscribe       |                     |
    |                            |                          |--------------------->| transcoder worker   |
@@ -216,11 +222,12 @@ Creator                     API Gateway                  Storage               W
 
 ### Key characteristics
 
-- **Upload**: chunked resumable upload with magic byte detection (`pkg/gateway/upload_handlers.go`, 848 lines)
+- **Upload**: chunked resumable upload with magic byte detection (`pkg/gateway/upload_handlers.go`, 880 lines)
 - **Transcoding queue**: NATS JetStream with `TRANSCODING` stream and `transcoding-worker` consumer (`pkg/storage/nats_queue.go`)
 - **FFmpeg profiles**: 360p, 480p, 720p (default), 1080p, abr -- configurable per content
 - **Progress**: status events at 0-100% per profile, polled by h5-demo every 2s
-- **Cache invalidation**: post-transcode hook in `pkg/gateway/gateway.go:78-85` invalidates streaming LRU cache
+- **Cache invalidation**: post-transcode hook in `pkg/gateway/gateway.go:108` invalidates the streaming cache for that content
+- **Playback is gated**: the diagram shows storage reads only — the manifest route also passes JWT + NFT gate, and each segment URL carries a ≤60s playback capability
 
 ---
 

@@ -1,6 +1,6 @@
 # 20 — Security Invariants
 
-> **Type:** invariants · **Last verified:** 2026-11-30 @ `55455f3c`
+> **Type:** invariants · **Last verified:** 2026-11-30 @ `f0eedb58`
 > These are not preferences. Breaking one is a release blocker.
 
 ## The invariants

@@ -189,7 +189,7 @@ flowchart TB
     MK -->|drain state| GC
 ```
 
-**Lifecycle** (in order): `topoSort(plugins, deps)` → `Init(ctx, kernel)` for each → `Start(ctx)` for each (skipped for non-api-gateway in monolith) → `Shutdown(ctx)` in reverse order with 30s drain.
+**Lifecycle** (in order): `topoSort(plugins, deps)` → register with Consul (microservice mode) → `Init(ctx, kernel)` for each → `Start(ctx)` for each (HTTP start skipped for non-api-gateway in monolith) → `Shutdown(ctx)` in reverse order with 30s drain.
 
 See [architecture/microkernel.md](architecture/microkernel.md) for full details.
 
@@ -224,7 +224,7 @@ sequenceDiagram
     Auth->>W: VerifySignature (secp256k1)
     W-->>Auth: valid
     Auth-->>G: JWT (HS256, 2h)
-    G-->>H: 200 {jwt_token}
+    G-->>H: 200 {token, wallet_address, expires_at}
 
     H->>G: POST /api/v1/nft/verify {wallet, contract}<br/>Authorization: Bearer JWT
     G->>N: NFT verify handler
@@ -237,17 +237,26 @@ sequenceDiagram
     G-->>H: 200
 
     H->>G: GET /api/v1/streaming/:id/manifest.m3u8<br/>Authorization: Bearer JWT
+    G->>G: PlaybackTokenAuth (no token on playlists)
     G->>G: JWT middleware ✓
-    G->>N: NFT gate middleware (cached)
-    N-->>G: has_nft=true
-    G->>S: GenerateManifest
-    S->>S: LRU cache check
-    S-->>G: HLS manifest text
-    G-->>H: 200 manifest.m3u8
+    G->>N: NFT gate: resolve server-side rules for content
+    N->>R: evidence cache (<=60s, freshness bound 5s)
+    alt rules missing / not holding / gate error
+        N-->>G: 403 GATING_REQUIRED or 5xx (fail closed)
+        G-->>H: denied
+    else holding verified
+        N-->>G: authorization granted
+        G->>S: GenerateManifest + mint playback capability
+        S->>S: LRU cache lookup (manifest)
+        S-->>G: HLS manifest with ?playback_token= per segment URL
+        G-->>H: 200 manifest.m3u8
+    end
 
     H->>G: GET /api/v1/streaming/:id/segment/001.ts<br/>?playback_token=...
-    Note over G: segment route registered<br/>BEFORE JWT middleware<br/>(token-based auth)
-    G->>S: ServeSegment with token validation
+    G->>G: PlaybackTokenAuth validates the capability<br/>(HS256, token_type=playback, content bound)
+    G->>G: JWT accepts the validated capability<br/>when no Authorization header is present
+    G->>N: NFT gate skips non-playlist media
+    G->>S: ServeSegment (no chain query)
     S-->>H: 200 video segment
 ```
 
