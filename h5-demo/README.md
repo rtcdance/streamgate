@@ -49,7 +49,9 @@ The fullchain script runs 11 checks: infrastructure (PostgreSQL/Redis/MinIO/NATS
 
 ### 2. Open the demo
 
-Open `/Users/mingo/Applications/workspace/web3/project/streamgate/h5-demo/index.html` in a browser.
+Open `http://localhost:18000/demo/` (monolith) or `http://localhost:18001/demo/` (microservices) in Chrome after starting the stack — or open `h5-demo/index.html` locally.
+
+For public Ethereum Sepolia test rounds (6-tx ledger, ERC-1271 contract-wallet login as controller A / subject C, and playback/revocation panels), use `h5-demo/testnet/index.html` (`<origin>/testnet/`, documented in `skills/sepolia-wallet-round/SKILL.md`).
 
 You can:
 - open the file directly, or
@@ -129,7 +131,7 @@ If it fails:
 ### Step 4: NFT Verification
 
 Action:
-- Keep the default Sepolia contract
+- Keep the default local Anvil `DemoNFT` contract (`0x5FbDB2315678afecb367f032d93F642f64180aa3`, chain `31337`; for Sepolia rounds use `/testnet/`)
 - Click `Verify NFT Ownership`
 
 Expected:
@@ -220,7 +222,7 @@ If it fails:
 | Service | Port | Notes |
 |---------|------|-------|
 | Monolith API | `18080` | `make deploy-monolith` |
-| Monolith metrics | `19090` | `/metrics` on monolith |
+| Monolith gRPC | `19090` | gRPC port on monolith |
 | API Gateway (microservices) | `28080` | `make deploy-microservices` |
 | H5 demo (monolith nginx) | `18000` | Same app, monolith upstream |
 | H5 demo (microservices nginx) | `18001` | Same app, microservices upstream |

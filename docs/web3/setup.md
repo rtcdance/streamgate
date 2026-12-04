@@ -12,9 +12,8 @@
 3. Select Sepolia testnet
 
 ### 1.3 Get Test Coins
-- Sepolia Faucet: https://sepoliafaucet.com/
-- Requires Alchemy account (free)
-- Can claim 0.5 ETH test coins per day
+- Google Cloud Web3 Sepolia Faucet: https://cloud.google.com/application/web3/faucet/ethereum/sepolia
+- Alternative faucets: https://sepoliafaucet.com/ (Alchemy)
 
 ## 2. Get RPC Nodes
 
@@ -35,47 +34,25 @@
 - Alchemy: 300M compute units/month
 - Completely sufficient for development!
 
-## 3. Deploy Test NFT Contract
+## 3. Deploy & Test Contracts with Foundry
 
-### 3.1 Using Remix (Simplest)
-1. Open Remix: https://remix.ethereum.org/
-2. Create new file `TestNFT.sol`
-3. Paste the following code:
+StreamGate's Solidity contracts live under `contracts/src/` (`DemoNFT.sol`, `DemoERC1155.sol`, `ContentRegistry.sol`, `Study1271Wallet.sol`) and are built/tested with **Foundry** (`forge`, `anvil`, `cast`), with pinned `forge-std` and `openzeppelin-contracts` submodules and `bytecode_hash = "none"` in `contracts/foundry.toml`:
 
-```solidity
-// SPDX-License-Identifier: MIT
-pragma solidity ^0.8.0;
+```bash
+# Initialize pinned contract dependencies
+git submodule update --init --recursive
 
-import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+# Build and run Foundry unit + invariant suites
+make contracts-build
+make contracts-test
 
-contract TestNFT is ERC721 {
-    uint256 private _tokenIdCounter;
-    
-    constructor() ERC721("TestNFT", "TNFT") {}
-    
-    function mint(address to) public {
-        _tokenIdCounter++;
-        _safeMint(to, _tokenIdCounter);
-    }
-}
+# Local Anvil fullchain deployment (chain 31337, used by make fullchain-deploy / test-anvil)
+make contracts-deploy-anvil
+make contracts-manifest-anvil
+make test-anvil
 ```
 
-4. Compile contract (Ctrl+S)
-5. Connect MetaMask
-6. Deploy to Sepolia
-7. Record contract address!
-
-### 3.2 Mint Test NFT
-1. Find deployed contract in Remix
-2. Call `mint` function
-3. Enter your wallet address
-4. Confirm transaction
-5. Wait for confirmation (~15 seconds)
-
-### 3.3 Verify NFT
-- View on Sepolia Etherscan: https://sepolia.etherscan.io/
-- Search your wallet address
-- Should see your NFT
+For public Ethereum Sepolia rounds (`chain_id = 11155111`), contracts are deployed via user-controlled MetaMask signing using the compiled artifacts from the CI capsule and verified through `scripts/wallet-testnet/` + `h5-demo/testnet/` (see `skills/sepolia-wallet-round/SKILL.md` — never commit plaintext private keys).
 
 ## 4. Solana Development Environment
 
@@ -112,10 +89,7 @@ solana airdrop 2
 - Local Anvil: http://localhost:18545 (chain 31337, no block explorer)
 
 ### 5.2 Go Dependencies
-```bash
-go get github.com/ethereum/go-ethereum
-go get github.com/gagliardetto/solana-go
-```
+`go-ethereum` and `solana-go` are already pinned in `go.mod`. Adding or upgrading dependencies requires explicit approval and an entry in `DEPENDENCY_APPROVAL.md`.
 
 ### 5.3 Testing Tools
 - Postman: Test APIs

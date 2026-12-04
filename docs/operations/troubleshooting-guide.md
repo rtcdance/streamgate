@@ -1,8 +1,8 @@
 # StreamGate Troubleshooting Guide
 
-**Version**: 1.0.0  
-**Last Updated**: 2025-01-29  
-**Status**: ✅ Complete
+**Version**: 1.0.7  
+**Last Updated**: 2026-12-04  
+**Status**: Current (`master`)
 
 ## Table of Contents
 
@@ -55,9 +55,8 @@ cat .env | grep DB_
 # Verify database exists
 psql -l | grep streamgate
 
-# Create database if missing
-createdb streamgate
-psql streamgate < migrations/001_init_schema.sql
+# Run all 44 SQL migrations via Makefile or cmd/migrate
+make migrate-up
 ```
 
 ### Redis Connection Failed
@@ -117,23 +116,20 @@ Transcoding job stuck at 0% for hours
 
 #### Solution
 ```bash
-# Check FFmpeg is installed
-ffmpeg -version
+# Check FFmpeg is installed inside transcoder/monolith container
+docker compose -f docker-compose.fullchain.yml exec transcoder ffmpeg -version
 
-# Check worker service is running
-docker-compose ps transcoder
+# Check transcoder / worker service status
+docker compose -f docker-compose.fullchain.yml ps transcoder worker
 
-# Check job queue
-redis-cli LLEN transcoding:queue
+# Check NATS JetStream transcoding stream (TRANSCODING / transcoding-worker)
+curl -s http://localhost:18222/jsz?streams=true | jq . 2>/dev/null || docker compose -f docker-compose.fullchain.yml logs nats
 
-# Check worker logs
-docker-compose logs transcoder
+# Check transcoder logs
+docker compose -f docker-compose.fullchain.yml logs --tail=100 transcoder
 
-# Restart worker service
-docker-compose restart transcoder
-
-# Clear stuck jobs
-redis-cli DEL transcoding:queue
+# Restart transcoder service
+docker compose -f docker-compose.fullchain.yml restart transcoder
 ```
 
 ### High Memory Usage
@@ -157,7 +153,7 @@ database:
   max_connections: 20  # instead of 100
 
 # Restart service
-docker-compose restart api-gateway
+docker compose -f docker-compose.fullchain.yml restart api-gateway
 
 # Monitor memory
 watch -n 1 'docker stats --no-stream'
@@ -198,10 +194,11 @@ tail -f /var/log/postgresql/postgresql.log | grep "duration:"
 
 | Code | Status | Cause | Solution |
 |------|--------|-------|----------|
-| `INVALID_SIGNATURE` | 401 | Signature verification failed | Verify wallet signature is correct |
-| `EXPIRED_TOKEN` | 401 | JWT token expired | Request new token |
-| `INVALID_TOKEN` | 401 | Token format invalid | Check token format |
-| `NFT_NOT_OWNED` | 403 | User doesn't own required NFT | Verify NFT ownership |
+| `UNAUTHORIZED` / `INVALID_SIGNATURE` | 401 | Missing/invalid JWT, playback token, or wallet signature | Re-authenticate via `/api/v1/auth/challenge` + `login` |
+| `EXPIRED_TOKEN` | 401 | JWT or short playback capability expired | Request new token / refresh manifest |
+| `GATING_REQUIRED` | 403 | No gating rule exists for content (fail-closed) or NFT holding insufficient | Seed content gating rule in PostgreSQL / verify NFT ownership |
+| `GATING_DISABLED` | 503 | NFT gate explicitly disabled (`fail-closed` refusal) | Enable NFT gate configuration (`GatingMode: closed`) |
+| `NFT_NOT_OWNED` | 403 | User doesn't own required NFT | Verify NFT ownership at `safe` block |
 | `INSUFFICIENT_BALANCE` | 403 | Insufficient token balance | Check wallet balance |
 
 ### Upload Errors
@@ -277,8 +274,8 @@ top -b -n 1 | head -20
 # Check process CPU usage
 ps aux | grep streamgate
 
-# Check goroutine count
-curl http://localhost:8080/debug/pprof/goroutine?debug=1
+# Check goroutine count on HTTP port (requires app.debug=true and STREAMGATE_METRICS_TOKEN when set)
+curl -H "Authorization: Bearer $STREAMGATE_METRICS_TOKEN" http://localhost:18080/debug/pprof/goroutine?debug=1
 ```
 
 #### Solution
@@ -380,7 +377,7 @@ curl http://localhost:8500/v1/health/service/api-gateway
 #### Solution
 ```bash
 # Restart Consul
-docker-compose restart consul
+docker compose -f docker-compose.fullchain.yml restart consul
 
 # Re-register service
 curl -X PUT http://localhost:8500/v1/agent/service/register \
@@ -553,24 +550,23 @@ web3:
 
 ## Debugging
 
-### Enable Debug Logging
+### Enable Debug Logging & Profiling (`pprof`)
+
+`/debug/pprof/*` is mounted on the main HTTP port (`:8080` / `:18080`) only when `app.debug=true` and guarded by `STREAMGATE_METRICS_TOKEN` (`pkg/gateway/routes.go:254`):
 
 ```bash
-# Set log level
-LOG_LEVEL=debug ./bin/streamgate
+# Set log level / debug mode
+APP_DEBUG=true LOG_LEVEL=debug STREAMGATE_METRICS_TOKEN=dev-metrics-token ./bin/streamgate
 
-# Enable pprof
-PPROF_ENABLED=true ./bin/streamgate
-
-# Access pprof
-curl http://localhost:6060/debug/pprof/
+# Access pprof on the main HTTP port
+curl -H "Authorization: Bearer $STREAMGATE_METRICS_TOKEN" http://localhost:8080/debug/pprof/
 ```
 
 ### CPU Profiling
 
 ```bash
 # Collect CPU profile
-curl http://localhost:6060/debug/pprof/profile?seconds=30 > cpu.prof
+curl -H "Authorization: Bearer $STREAMGATE_METRICS_TOKEN" 'http://localhost:8080/debug/pprof/profile?seconds=30' > cpu.prof
 
 # Analyze profile
 go tool pprof cpu.prof
@@ -586,7 +582,7 @@ go tool pprof cpu.prof
 
 ```bash
 # Collect memory profile
-curl http://localhost:6060/debug/pprof/heap > mem.prof
+curl -H "Authorization: Bearer $STREAMGATE_METRICS_TOKEN" http://localhost:8080/debug/pprof/heap > mem.prof
 
 # Analyze profile
 go tool pprof mem.prof
@@ -602,10 +598,10 @@ go tool pprof mem.prof
 
 ```bash
 # Check goroutine count
-curl http://localhost:6060/debug/pprof/goroutine?debug=1
+curl -H "Authorization: Bearer $STREAMGATE_METRICS_TOKEN" 'http://localhost:8080/debug/pprof/goroutine?debug=1'
 
 # Check for goroutine leaks
-curl http://localhost:6060/debug/pprof/goroutine?debug=2
+curl -H "Authorization: Bearer $STREAMGATE_METRICS_TOKEN" 'http://localhost:8080/debug/pprof/goroutine?debug=2'
 ```
 
 ### Database Debugging

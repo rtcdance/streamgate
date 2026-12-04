@@ -3,7 +3,7 @@
 > **Date**: 2026-06-05
 > **Source**: Code analysis of `pkg/gateway/`, `pkg/middleware/`, `pkg/service/`, `pkg/web3/`, `pkg/storage/`
 > **Status**: Single source of truth for request and media pipelines
-> **Last verified against**: `master` branch (commit `96beacf`)
+> **Last verified against**: re-verified 2026-12-04 @ `master`
 
 This document describes the 4 core data flows and the media pipeline. For protocol details, see [communication.md](communication.md). For service internals, see [microservices.md](microservices.md). Master context: [ARCHITECTURE.md](../ARCHITECTURE.md#5-core-data-flow-auth--nft--streaming).
 
@@ -51,7 +51,7 @@ sequenceDiagram
     end
 ```
 
-The challenge message follows EIP-4361 (Sign-In with Ethereum) by default, with fallback to plain EIP-191 and EIP-712 typed data. Solana wallets use ed25519 off-chain message verification. Replay protection is atomic via Redis `SETNX` or in-memory `sync.Map.LoadOrStore`.
+The challenge message follows EIP-4361 (Sign-In with Ethereum) by default, with fallback to plain EIP-191 and EIP-712 typed data. For contract wallets, the server reads account code at one pinned `safe` block and verifies via ERC-1271 `isValidSignature` without ever falling back to EOA recovery (`pkg/web3/signature/account.go`, `pkg/service/auth_contract_wallet.go`); Solana wallets use ed25519 off-chain message verification. Replay protection is atomic via Redis Lua (`SETNX` atomic consume) or in-memory `sync.Map.LoadOrStore`.
 
 ---
 
@@ -90,7 +90,7 @@ sequenceDiagram
     G-->>H: 200
 ```
 
-The NFT gate middleware (`pkg/middleware/nft_gate.go`) reuses the same cache. Both use the same backend (`svc.NFTCacheBackend`), so verification and gating observe the same evidence; distinct challenges are made single-use atomically (see security invariant S6).
+The NFT gate middleware (`pkg/middleware/nft_gate.go`) reuses the same cache. Reads target `safe` or `finalized` block tags (never `latest`), bind to `BlockNumber + BlockHash`, and enforce a 5s evidence freshness bound; distinct challenges are made single-use atomically (see security invariant S6).
 
 ---
 
@@ -142,7 +142,7 @@ The manifest contains segment URLs with short-lived playback tokens. The token r
 ## 4. HLS Segment Delivery (Playback Capability, No Authorization Header)
 
 Entry: `pkg/gateway/routes.go:388` -- media routes live on the streaming group whose chain is
-`[PlaybackTokenAuth, JWT, NFTGate]`; JWT accepts the validated capability when no header is sent.
+`[PlaybackTokenAuth, JWT, MediaRateLimit, NFTGate]`; JWT accepts the validated capability when no header is sent.
 
 ```mermaid
 sequenceDiagram

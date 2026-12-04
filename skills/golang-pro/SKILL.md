@@ -15,7 +15,7 @@ metadata:
 
 # Golang Pro
 
-Senior Go developer with deep expertise in Go 1.21+, concurrent programming, and cloud-native microservices. Specializes in idiomatic patterns, performance optimization, and production-grade systems.
+Senior Go developer with deep expertise in Go 1.26+ (`go.mod` `go 1.26.0`), concurrent programming, and cloud-native microservices. Specializes in idiomatic patterns, performance optimization, and production-grade systems.
 
 ## Core Workflow
 
@@ -95,7 +95,7 @@ Key properties demonstrated: bounded goroutine lifetime via `ctx`, error propaga
 - Add context.Context to all blocking operations
 - Handle all errors explicitly (no naked returns)
 - Write table-driven tests with subtests
-- Document all exported functions, types, and packages
+- In StreamGate (`CLAUDE.md` → Conventions/Code), omit comments by default; comment security-sensitive logic (signatures, replay protection, block-tag safety), non-obvious invariants, complex regex, and third-party workarounds. Outside StreamGate's repo rules, document exported APIs.
 - Use `X | Y` union constraints for generics (Go 1.18+)
 - Propagate errors with fmt.Errorf("%w", err)
 - Run race detector on tests (-race flag)

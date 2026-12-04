@@ -1,6 +1,6 @@
 # StreamGate h5-demo Operational Console
 
-> **Updated 2026-06-05** to reflect dual-mode fullchain architecture. Previous version (2025-01-28) described an aspirational `pkg/dashboard` package that does not exist.
+> **Updated 2026-12-04** to reflect dual-mode fullchain architecture and Sepolia testnet panel. Previous version (2025-01-28) described an aspirational `pkg/dashboard` package that does not exist.
 >
 > Status: Operational Console Guide
 > Cross-reference: [h5-demo/README.md](../../h5-demo/README.md), [DEPLOY.md](../../DEPLOY.md), [architecture/data-flow.md](../architecture/data-flow.md)
@@ -80,15 +80,17 @@ Key behavior of the nginx proxy (`deploy/nginx/default.conf`):
 | `h5-demo/debug.html` | Debug information panel |
 | `h5-demo/trace.html` | Request trace viewer |
 | `h5-demo/playground.html` | API playground for experimenting |
+| `h5-demo/testnet/index.html` + `panel.mjs` + `fixture.mjs` | Dedicated Ethereum Sepolia 6-tx & ERC-1271 test round panel |
 
 JavaScript modules in `h5-demo/js/`:
 
 | File | Purpose |
 |------|---------|
 | `js/api.js` | `APIService` class - REST client for all endpoints |
-| `js/app.js` (1784 lines) | `StreamGateApp` - main application logic |
+| `js/app.js` (~1,821 lines) | `StreamGateApp` - main application logic |
 | `js/auth.js` | Auth helper functions |
-| `js/wallet.js` | MetaMask wallet connection (ethers.js v5) |
+| `js/demo.js` | Local Anvil auto-demo helper |
+| `js/wallet.js` | MetaMask wallet connection & A/C dual-account display (ethers.js) |
 | `js/player.js` | HLS.js player integration |
 
 ---
@@ -102,22 +104,22 @@ The SPA has a configurable backend URL in the top bar:
 | Monolith | `http://localhost:18080` | Default on page load |
 | Microservices | `http://localhost:28080` | Edit field, click "Save Backend URL" |
 
-The JavaScript stores the URL in `localStorage` under the key `backend_url`. On page reload, it reads the saved value. The acceptance port auto-detection logic recognizes these ports:
+The JavaScript stores the custom URL in `localStorage` under the key `backend_url` (and JWTs in `sessionStorage` under `streamgate_token`). The acceptance port auto-detection logic recognizes these ports (`h5-demo/js/api.js:2`):
 
 ```javascript
-const ACCEPTANCE_BACKEND_PORTS = new Set(['18080', '18000', '18001', '19090', '28080', '29091']);
+const ACCEPTANCE_BACKEND_PORTS = new Set(['18080', '18000', '18001', '19090', '28080', '29091', '18500', '18501']);
 ```
 
 ---
 
 ## JWT secret
 
-The dev/acceptance JWT secret is injected via the backend environment variable `STREAMGATE_AUTH_JWT_SECRET` (default value lives in `.env.example`, never committed as a real secret).
+The dev/acceptance JWT secret is injected via `STREAMGATE_JWT_SECRET` (compose stacks) or `AUTH_JWT_SECRET` (`config/config.yaml` / `.env.example`, never committed as a production secret).
 
 | Deployment | Env var source | Value |
 |------------|---------------|-------|
-| docker-compose.fullchain.yml | `STREAMGATE_AUTH_JWT_SECRET` | from `.env.example` (local default) |
-| docker-compose.monolith.yml | same | from `.env.example` (local default) |
+| `docker-compose.fullchain.yml` | `STREAMGATE_JWT_SECRET` | compose default (`fullchain-acceptance-secret-2026`) |
+| Monolith deploy (`scripts/docker-deploy-monolith.sh`) | `STREAMGATE_JWT_SECRET` | from compose / `.env` |
 
 If the JWT secret in the backend does not match what the h5-demo expects, JWT verification will fail silently (401 on protected endpoints). Align the secret before deploying.
 

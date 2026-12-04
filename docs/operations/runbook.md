@@ -1,4 +1,6 @@
-# StreamGate Production Runbook
+# StreamGate Operations Runbook
+
+> **Scope note:** Commands below assume a Kubernetes deployment for production incidents. The active local portfolio/acceptance stack runs via Docker Compose (`DEPLOY.md`); Kubernetes production deployment manifests exist under `deploy/k8s/` but are not deployed.
 
 ## Index
 
@@ -101,11 +103,11 @@ SEV-1 if all RPC providers are down (no NFT verification possible). SEV-2 if pri
 ### Check
 
 ```bash
-# 1. Check current RPC scores (if debug endpoint is enabled)
-curl -s http://localhost:8080/debug/web3-state | jq '.rpc_scores'
+# 1. Check active RPC endpoints and health
+curl -s http://localhost:8080/api/v1/web3/rpc-status | jq .
 
-# 2. Check failover metrics
-curl -s http://localhost:8080/metrics | grep streamgate_rpc_failover
+# 2. Check gate decisions (returns 403/503 breakdown in /metrics; set Bearer if STREAMGATE_METRICS_TOKEN is configured)
+curl -s http://localhost:8080/metrics | grep streamgate_gate_decisions_total
 
 # 3. Direct connectivity test
 curl -s -X POST https://eth-mainnet.g.alchemy.com/v2/YOUR_KEY \
@@ -155,14 +157,10 @@ curl -s -X POST https://eth-mainnet.g.alchemy.com/v2/YOUR_KEY \
 
 ### Special notes (Web3)
 
-- The system caches `NFTAccessEntry` for 60 seconds. During total RPC outage, the cache
-  continues serving verification results for cached tokens without RPC calls.
-- Cache entries are bound to `BlockNumber + BlockHash`. If the underlying chain advances
-  while RPC is down, cached entries become stale.
-- **Do not lower the block tag from `safe` to `latest`** to improve RPC responsiveness.
-  This trades correctness for latency — see `pkg/web3/nft/verifier.go` for details.
-- Cost: `eth_call` is a read-only RPC and spends no gas; the cost is latency and
-  provider rate limits. A failover spike may indicate a retry loop, not a chain issue.
+- The system stores `NFTAccessEntry` for up to a 60-second TTL, **but enforces a strict 5-second evidence freshness bound (`defaultMaxEvidenceAge`) on streaming manifest checks** — cached entries older than 5s trigger a fresh RPC read and block-hash re-check, and a total RPC outage fails closed (`503`) rather than serving stale cache entries past 5s (`memory/20-security-invariants.md` S3/S5).
+- Cache entries are bound to `BlockNumber + BlockHash`. If the underlying chain reorganizes or advances, re-check fails closed.
+- **Do not lower the block tag from `safe` to `latest`** to improve RPC responsiveness. This trades correctness for latency — see `pkg/web3/nft/verifier.go` for details.
+- Cost: `eth_call` is a read-only RPC and spends no gas; the cost is latency and provider rate limits. A failover spike may indicate a retry loop, not a chain issue.
 
 ---
 
@@ -347,8 +345,8 @@ SEV-2 if P95 > 2s. SEV-3 if only P99 affected.
 ### Check
 
 ```bash
-# 1. Check latency by endpoint
-curl -s http://localhost:8080/metrics | grep streamgate_service_request_duration_ms
+# 1. Check service request latency histograms
+curl -s http://localhost:8080/metrics | grep streamgate_service_latency_ms
 
 # 2. Check goroutine count (leak indicator)
 curl -s http://localhost:8080/metrics | grep go_goroutines
@@ -356,15 +354,15 @@ curl -s http://localhost:8080/metrics | grep go_goroutines
 # 3. Check GC pressure
 curl -s http://localhost:8080/metrics | grep go_gc_duration_seconds
 
-# 4. Check RPC call latency (most common cause in Web3)
-curl -s http://localhost:8080/metrics | grep streamgate_rpc_latency_seconds
+# 4. Check RPC endpoint health/latency status
+curl -s http://localhost:8080/api/v1/web3/rpc-status
 ```
 
 ### Recovery
 
 | Cause | Check | Fix |
 |-------|-------|-----|
-| RPC latency spike | `streamgate_rpc_latency_seconds` | failover to next RPC |
+| RPC latency spike | `/api/v1/web3/rpc-status` | failover to backup RPC |
 | DB query slowdown | `pg_stat_activity` | add index / tune query |
 | GC thrashing | GC duration > 10% of CPU | reduce allocation rate, increase GOGC |
 | Goroutine leak | goroutine count > 100k | fix missing channel close / context cancel |

@@ -3,7 +3,7 @@
 > **Date**: 2026-06-05
 > **Source**: Code analysis of `pkg/gateway/`, `pkg/middleware/`, `pkg/core/event/`, `pkg/storage/`
 > **Status**: Single source of truth for inter-service communication
-> **Last verified against**: `master` branch (commit `96beacf`)
+> **Last verified against**: re-verified 2026-12-04 @ `master`
 
 This document describes the 3 communication protocols, token propagation, CORS configuration, and middleware stack. Master context: [ARCHITECTURE.md](../ARCHITECTURE.md#8-key-architectural-decisions). See also [microservices.md](microservices.md) for service discovery topology and [data-flow.md](data-flow.md) for request sequences.
 
@@ -61,8 +61,8 @@ flowchart TB
 `pkg/gateway/gateway.go:22-233` (`SetupRouter`) builds the Gin router. The pattern is:
 
 1. `SetupRouter(cfg, log, opts...)` creates all dependencies via `provide*()` functions
-2. `setupMiddleware()` at `pkg/gateway/gateway.go:235` applies the 12-middleware stack
-3. `registerRoutes()` at `pkg/gateway/routes.go:50` registers all routes
+2. `setupMiddleware()` at `pkg/gateway/gateway.go:235` applies the 12-middleware stack, followed by `readinessGuard(resources.Readiness)` at `pkg/gateway/gateway.go:172`
+3. `registerRoutes()` at `pkg/gateway/routes.go:50` registers all routes (with `MediaRateLimitMiddleware` on `streamGroup` at `:145`)
 
 In monolith mode, the api-gateway plugin calls `SetupRouter()` via the microkernel. In microservice mode, the api-gateway binary calls it directly, bypassing the kernel.
 
@@ -122,21 +122,22 @@ flowchart LR
 
 | Token | Issuer | Validated by | Lifetime | Storage |
 |---|---|---|---|---|
-| JWT (HS256) | auth service (`pkg/service/auth_wallet.go`) | JWT middleware (`pkg/middleware/auth.go`) | 2h | Client localStorage |
+| Access JWT (HS256, `token_type=access`) | auth service (`pkg/service/auth_wallet.go`, `auth_contract_wallet.go`) | JWT middleware (`pkg/middleware/auth.go`) | 2h (EOA) / ≤60s lease, ≤2h absolute (ERC-1271) | Client `sessionStorage` (`streamgate_token`, `h5-demo/js/api.js:54`) |
 | Playback capability | business authorizer / auth service (`GeneratePlaybackToken`) | playback middleware (`ValidatePlaybackToken`) | ≤60s, default 60s | URL query param |
 | Challenge nonce | auth service | auth service (`AuthenticateWithWallet`) | 5min, one-time | Redis or in-memory |
 
 ### Playback token design
 
 The streaming group is created **before** the global JWT middleware, so its chain is
-`[PlaybackTokenAuth, JWT, NFTGate]` (`pkg/gateway/routes.go:125` creates the group,
-`:128-129` adds JWT, `:388-389` registers the media routes):
+`[PlaybackTokenAuth, JWT, MediaRateLimit, NFTGate]` (`pkg/gateway/routes.go:125` creates the group,
+`:128-129` adds JWT, `:145` adds `MediaRateLimit`, `:380` adds `NFTGate`, `:388-389` registers the media routes):
 
 ```go
 streamGroup := router.Group("/")
 streamGroup.Use(playbackAuth)                 // validates ?playback_token= if present
 router.Use(middleware.JWTAuthMiddleware(...)) // global
 streamGroup.Use(middleware.JWTAuthMiddleware(...))
+streamGroup.Use(middleware.MediaRateLimitMiddleware(mediaRL))
 // ... gate config, then:
 RegisterStreamingSegmentRoute(streamGroup, ...)
 RegisterStreamingRoutes(streamGroup, ...)
@@ -166,7 +167,7 @@ localhost:3000,localhost:8080,localhost:18000,localhost:18080,localhost:19090,lo
 The h5-demo SPA auto-detects the backend port at runtime. See `h5-demo/js/api.js`:
 
 ```javascript
-const ACCEPTANCE_BACKEND_PORTS = new Set(['18080', '18000', '18001', '19090', '28080', '29091']);
+const ACCEPTANCE_BACKEND_PORTS = new Set(['18080', '18000', '18001', '19090', '28080', '29091', '18500', '18501']);
 ```
 
 ---
@@ -190,11 +191,11 @@ Applied in order at `pkg/gateway/gateway.go:253-264`:
 | 11 | TracingMiddleware | `pkg/middleware/tracing.go` | OpenTelemetry span per request |
 | 12 | PrometheusMiddleware | `pkg/gateway/gateway.go:267` | HTTP metrics: count, latency, status |
 
-After the 12-middleware stack, routes are registered in two groups:
+After `setupMiddleware()` (12 middlewares) plus `readinessGuard` (`pkg/gateway/gateway.go:172`), routes are registered in three tiers:
 
-- **Public** (before JWT): `/auth/challenge`, `/auth/login`, `/auth/register`, `/auth/refresh`, `/web3/rpc-status`, `/web3/supported-chains`, `/health`, `/ready`, `/metrics`, `/docs`
-- **Segment route** (streaming chain, capability is the credential): `/streaming/:id/:seg`
-- **Protected** (after JWT): all other `/api/v1/*` routes with NFT gate on streaming, transcode, upload
+- **Public** (before JWT / `SkipPaths`): `/auth/challenge`, `/auth/login`, `/auth/register`, `/auth/refresh`, `/web3/rpc-status`, `/web3/supported-chains`, `/health`, `/ready`, `/metrics` (optional `STREAMGATE_METRICS_TOKEN`); `/docs` is debug-only (`app.debug=true`).
+- **Streaming group** (`[PlaybackTokenAuth, JWT, MediaRateLimit, NFTGate]`): `/api/v1/streaming/:id/manifest.m3u8` and `/api/v1/streaming/:id/segment/:num`.
+- **JWT-protected** (after global JWT middleware): `/circuit-breakers`, `/docs/openapi.yaml`, `/api/v1/content/*`, `/api/v1/transcode/*`, `/api/v1/upload/*`, `/api/v1/gating-rules/*`, `/api/v1/categories/*`, `/api/v1/stats/*`, `/api/v1/nft/*`.
 
 ---
 

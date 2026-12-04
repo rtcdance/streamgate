@@ -3,7 +3,7 @@
 > **Date**: 2026-06-05
 > **Source**: Code analysis of `pkg/core/` and `pkg/plugins/`
 > **Status**: Single source of truth for plugin system design
-> **Last verified against**: re-verified 2026-11-30 @ `f0eedb58`
+> **Last verified against**: re-verified 2026-12-04 @ `master`
 
 This document is a deep-dive into the microkernel and plugin system. It supplements the master architecture doc ([ARCHITECTURE.md](../ARCHITECTURE.md)) which provides the system-wide view. See also [microservices.md](microservices.md) for how plugins map to binaries.
 

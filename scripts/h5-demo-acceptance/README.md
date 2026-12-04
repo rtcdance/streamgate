@@ -64,17 +64,13 @@ host and inside a container with no edits:
 
 ### Docker (preferred)
 
-Per the project's rule that build/run/acceptance happen in Docker, run both the stack and
-the browser in containers:
+Per the project's rule that build/run/acceptance happen in Docker, run the full containerized media & H5 acceptance stage via:
 
 ```bash
-~/.workbuddy/skills/streamgate-docker-acceptance/scripts/docker-acceptance.sh --repo <repo-root>
+VERIFY_STAGE=media make verify-docker
 ```
 
-That script copies this suite into a Playwright container attached to the compose network
-and points the env vars above at the service names. **Do not `npm install` on the host in
-order to run in Docker** — the image is Linux, and installing over the host's
-`node_modules` replaces the macOS Playwright binaries and breaks later host runs.
+See `skills/dev-machine-acceptance/SKILL.md` for Docker prerequisites (`GOPROXY`, VM sizing, and stage breakdown). Do **not** overwrite host `node_modules` with Linux binaries when mixing host and container runs.
 
 ## What is filtered as transient
 

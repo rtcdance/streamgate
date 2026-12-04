@@ -1,13 +1,13 @@
 # 60 — Working Agreements
 
-> **Type:** collaboration · **Last verified:** 2026-11-30 @ `f0eedb58`
+> **Type:** collaboration · **Last verified:** 2026-12-04 @ `master`
 
 ## Session start
 
 1. Read this file, then `50-status.md`, then the memory file matching the task.
 2. Run `git log --oneline -10` and `git status --short`. Never assume the snapshot is current.
-3. If the task is acceptance, read the `dev-machine-acceptance` skill; if remote,
-   `remote-dev-machine`.
+3. If the task is acceptance, read the `dev-machine-acceptance` skill; if a Sepolia round,
+   read `sepolia-wallet-round`.
 
 ## Owner's standards
 

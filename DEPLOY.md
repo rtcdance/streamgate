@@ -103,6 +103,9 @@ curl http://localhost:18080/health  # 应该返回 {"status":"ok",...}
 make deploy-microservices    # 微服务 (16 容器,API 端口 :28080)
 ./scripts/verify-deploy.sh microservices
 
+# Fullchain 复用 quick Dockerfile 中的预编译二进制，需先构建：
+GOOS=linux GOARCH=$(go env GOARCH) CGO_ENABLED=0 go build -o deploy/docker/streamgate-linux ./cmd/monolith/streamgate
+GOOS=linux GOARCH=$(go env GOARCH) CGO_ENABLED=0 go build -o deploy/docker/api-gateway-linux ./cmd/microservices/api-gateway
 make fullchain-deploy        # 双模式一起跑 (17 容器, :18080 + :28080)
 make fullchain-teardown      # 停止 + 保留数据
 make deploy-teardown         # 停止 + 删数据 (-v)
@@ -196,7 +199,7 @@ graph LR
 
 | 维度 | Monolith | Microservices |
 |------|----------|---------------|
-| 容器数 | 7 | 15 |
+| 容器数 | 7 | 16 |
 | 启动时间 | ~30s | ~3min |
 | 内存占用 | ~2 GB | ~5 GB |
 | 横向扩展 | ❌ (要复制整个进程) | ✅ (单服务可独立扩) |
@@ -322,9 +325,8 @@ lsof -i :18080              # 找占用 18080 的进程
 - **微服务深入**:`docs/architecture/microservices.md`
 - **生产部署 (K8s)**:`deploy/k8s/`
 - **故障排查**:`docs/operations/troubleshooting-guide.md`
-- **Web3 指南**:`docs/web3/`（环境搭建、测试、FAQ）
+- **Web3 指南**:`docs/web3/`（环境搭建、FAQ）
 
 ---
 
-**最后更新**: 2026-06-05
-**代码行数**: 2,000+ Go · 1,300+ Solidity · 4,500+ HTML/JS/CSS
+**最后更新**: 2026-12-04

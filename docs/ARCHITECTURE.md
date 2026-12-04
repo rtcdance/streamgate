@@ -1,9 +1,9 @@
 # StreamGate Architecture
 
-> **Date**: 2026-06-05, updated 2026-11-30
+> **Date**: 2026-06-05, updated 2026-12-04
 > **Source**: Direct code analysis (not from any pre-existing doc)
 > **Status**: Single source of truth for system architecture
-> **Last verified against**: `master` (commit `96beacf`); W3 contract-wallet sections and §7 inventory re-verified 2026-11-30 @ `55455f3c`
+> **Last verified against**: `master` (re-verified 2026-12-04 @ `master`)
 
 This document is the entry point for understanding StreamGate's architecture. It covers the **current** state of the code — not aspirational or planned features. For detailed deep-dives, see:
 
@@ -290,24 +290,24 @@ Profiles supported: `360p` (640x360, 600 Kbps), `480p` (854x480, 1 Mbps), `720p`
 
 | Path | Purpose | Lines (approx) |
 |------|---------|----------------|
-| `cmd/monolith/streamgate/` | Single binary entry | ~145 |
-| `cmd/microservices/` | 9 service binaries (api-gateway + 8 others) | 89-118 each |
+| `cmd/monolith/streamgate/` | Single binary entry | ~133 |
+| `cmd/microservices/` | 9 service binaries (api-gateway 135, transcoder 206, 7 standard services 99 each) | 99–206 each |
 | `cmd/migrate/` | Standalone migration tool | — |
 | `cmd/learn/` | CLI learning tool | — |
-| `pkg/core/` | Microkernel, plugin, config, event bus, graceful | ~4,000 |
-| `pkg/core/config/` | Viper-based config + hot reload | ~2,150 |
-| `pkg/core/event/` | Event bus (Memory + NATS) | ~720 |
-| `pkg/plugins/` | 9 plugin implementations | ~400-2,300 each |
-| `pkg/service/` | Business logic (auth, nft, streaming, transcoding, upload, content, gating, playbackstats, category) | — |
+| `pkg/core/` | Microkernel, plugin, config, event bus, graceful | ~3,790 total |
+| `pkg/core/config/` | Viper-based config + hot reload | ~2,147 |
+| `pkg/core/event/` | Event bus (Memory + NATS) | ~724 |
+| `pkg/plugins/` | 9 plugin implementations | ~18–395 each |
+| `pkg/service/` | Business logic (`auth`, `nft`, `content`, `gating`, `playbackstats`, `category`, `registry`, `sigchain`, `serviceerrors`, `streamingsvc`, `transcoding`, `upload`) | — |
 | `pkg/service/streamingsvc/` | StreamingService (HLS manifest + segment) | — |
 | `pkg/service/transcoding/` | TranscodingService (FFmpeg pipeline) | — |
 | `pkg/gateway/` | REST API layer (Gin) — 25 files (+ tests) | — |
-| `pkg/middleware/` | 14 implementations (12 applied globally: recovery, rate limit, drain, trace/request ID, logging, security headers, content type, body size, CORS, tracing, metrics) | — |
+| `pkg/middleware/` | 14 implementations (12 global middlewares in `setupMiddleware` + `readinessGuard`, plus streaming-group `PlaybackTokenAuth`, `JWT`, `MediaRateLimit`, `NFTGate`) | — |
 | `pkg/web3/` | Blockchain integration (49 files) | — |
 | `pkg/web3/signature/` | EIP-191, EIP-712, SIWE, EIP-1271, ed25519, HD wallet | — |
 | `pkg/web3/nft/` | ERC-721/1155/20, ERC-165 detection, multichain | — |
 | `pkg/storage/` | PostgreSQL, Redis, MinIO, S3, NATS queue | — |
-| `pkg/models/` | 15 data models with status transitions | — |
+| `pkg/models/` | 10 data models (`audit_log`, `category`, `content`, `gating_rule`, `nft`, `playback_stats`, `task`, `transaction`, `transcoding`, `user`) | — |
 | `pkg/monitoring/` | Prometheus metrics + tracing | — |
 | `pkg/api/` | protobuf-generated gRPC stubs | — |
 | `h5-demo/` | Admin console SPA (HTML + ethers.js + hls.js) | ~5,400 |
@@ -366,7 +366,7 @@ HLS has the best browser support (Safari native, all others via hls.js), the sim
 
 ### Security
 
-- **JWT secret**: injected via the `STREAMGATE_JWT_SECRET` env var (the compose stack sets one for local acceptance). In production, use 32+ random bytes from a secret manager — never a committed literal.
+- **JWT secret**: injected via `AUTH_JWT_SECRET` (production / `config/config.yaml`) or `STREAMGATE_JWT_SECRET` (compose stacks); playback capability keys derive cleanly via HKDF (`streamgate/playback` / `auth.playback_secret`). In production, use 32+ random bytes from a secret manager — never a committed literal.
 - **Replay protection**: `MarkChallengeUsed()` is atomic (Redis `SETNX` or in-memory `sync.Map` with `LoadOrStore`).
 - **Contract-wallet identity (ERC-1271)**: the server classifies the wallet on its configured chain against one pinned `safe` block and rechecks that block's hash; an owner signature never substitutes for the contract's identity or policy, and a failed ERC-1271 check never falls back to EOA. Sessions carry a lease of at most 60s (absolute lifetime at most 2h); refresh consumes JTI/epoch/proof-version atomically, so revoked authority cannot be resurrected.
 - **Policy snapshots**: HTTP and gRPC delegate to the business authorizer. Rule rows, rule version and original read time come from one PostgreSQL snapshot. A changed version requires a complete authorization retry; the issuer consumes the sealed authorization result.

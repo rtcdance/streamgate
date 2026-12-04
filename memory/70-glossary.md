@@ -1,6 +1,6 @@
 # 70 — Glossary and Map
 
-> **Type:** reference · **Last verified:** 2026-11-30 @ `f0eedb58`
+> **Type:** reference · **Last verified:** 2026-12-04 @ `master`
 
 ## Project IDs
 
@@ -20,7 +20,10 @@
 | **Evidence age** | Maximum age of an ownership read before it must be re-fetched; default 5s |
 | **Contract wallet (ERC-1271)** | An on-chain account whose signatures are validated by its code. Login classifies it server-side at one pinned `safe` block; strict ABI/magic check, never an EOA fallback |
 | **Session lease / epoch** | A contract session's short access lease (≤60s, absolute lifetime ≤2h) plus a Redis-held epoch/JTI/proof version; refresh compares them atomically so revoked authority cannot be resurrected |
-| **W3** | The contract-wallet extension workstream (W3-01…W3-09) recorded in `TRANSITION_PLAN.md` §10; exit reached at r35 |
+| **W3** | The contract-wallet extension workstream (W3-01…W3-09) recorded in `TRANSITION_PLAN.md` §10; deterministic exit on `d267ad44` (CI run 42548083086) and pragmatic Sepolia closeout at r35 (`controls` `BLOCKED`) |
+| **ContentRegistry** | On-chain platform content attestation contract (`contracts/src/ContentRegistry.sol`) wired through a durable PostgreSQL outbox and publisher (`pkg/service/registry/`) |
+| **Restore epoch** | PostgreSQL-backed epoch rotated during database recovery (`RestoreEpochValidator`) so pre-restore access, refresh and playback tokens fail closed |
+| **MediaRateLimit** | Per-viewer media request budget (`MediaRateLimitMiddleware`, `pkg/gateway/routes.go:145`) applied ahead of `NFTGate` so over-budget viewers cost no chain reads |
 | **Playback token / capability** | Short-lived JWT (`token_type=playback`, 60s default and ceiling) bound to wallet, content, rule version and optionally a session |
 | **Access token** | Ordinary login JWT with `token_type=access`; must never pass playback validation |
 | **Fail closed** | Errors and missing configuration deny access rather than allow it |

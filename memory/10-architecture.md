@@ -1,17 +1,18 @@
 # 10 — Architecture
 
-> **Type:** architecture · **Last verified:** 2026-11-30 @ `f0eedb58`
+> **Type:** architecture · **Last verified:** 2026-12-04 @ `master`
 > **Authority:** `docs/ARCHITECTURE.md` and the code. This file is the recall summary.
 
 ## Shape
 
 Microkernel plus plugins. `pkg/core` owns the kernel, `GenericPlugin`, config, the
 event bus and logging. `pkg/plugins/*` are thin wrappers; business logic lives in
-`pkg/service/`.
+`pkg/service/`. Auxiliary binaries `cmd/migrate` and `cmd/learn` live alongside the servers.
 
 ```
 cmd/monolith/streamgate        all 9 plugins in one process     :8080  (compose :18080)
 cmd/microservices/<name>       9 standalone mains, own wiring    api-gateway :28080
+cmd/migrate, cmd/learn         standalone migration CLI + learner tool
 pkg/plugins/<name>/plugin.go   lifecycle + route registration
 pkg/service/<domain>/          business logic — the real layer
 pkg/gateway/routes.go          THE route table; middleware order lives here
@@ -30,12 +31,13 @@ version atomically in Redis (`pkg/service/auth_contract_wallet.go`,
 ## Request path that matters
 
 ```
-routes.go
-  └─ streaming group: PlaybackTokenAuth → JWT → NFTGate
-       ├─ segment / init / key : a valid capability is sufficient (no chain query)
-       └─ manifest.m3u8        : re-resolve rules + re-verify holding (renewal point)
-            └─ web3/nft verifier → RPC at safe/finalized
-                 └─ streamingsvc delivers HLS
+gateway.go
+  └─ global 12 middlewares + readinessGuard (:172) → routes.go
+       └─ streaming group: PlaybackTokenAuth (:106) → JWT (:128-129) → MediaRateLimit (:145) → NFTGate (:380)
+            ├─ segment / init / key : a valid capability is sufficient (no chain query)
+            └─ manifest.m3u8        : re-resolve rules + re-verify holding (renewal point)
+                 └─ web3/nft verifier → RPC at safe/finalized
+                      └─ streamingsvc delivers HLS
 ```
 
 The asymmetry is deliberate: playback is cheap, renewal is strict. See D-007.

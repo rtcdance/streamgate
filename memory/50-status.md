@@ -1,6 +1,6 @@
 # 50 — Status Snapshot
 
-> **Type:** status · **Snapshot:** 2026-11-24 @ master · **Base-path candidate:** `d0f05152` (closed) · **Extension candidate:** `d267ad44` (W3-07 exit reached, run 42548083086 all green)
+> **Type:** status · **Snapshot:** 2026-12-04 @ `master` · **Base-path candidate:** `d0f05152` (closed) · **Extension candidate:** `d267ad44` (W3-07 exit reached, run 42548083086 all green)
 > Documentation records candidates; a documentation commit does not inherit candidate CI. Recheck live state before new work.
 
 ## Current scope
@@ -21,7 +21,7 @@ SG-00 through SG-15 base-path engineering and M6 AI materials are complete with 
 
 - Authoritative deterministic candidate `d267ad44`: default CI 42548083086 attempt 2, 55/55 success, no skip; complete nine-stage Docker all with original exit 0 (plan §C.3.1). Historical C4 `c38dc4bc` (run 41823377757) remains preserved. W3 code is on master.
 - W3-08 / r35 verdict (2026-11-24): PASS WITH CONTROLS_BLOCKED — six real Sepolia transactions (0.013431 ETH total fees), dual-RPC 5-phase oracle (4 PASS + 1 pending expected BLOCKED), 6/6 browser modes verified (eoa, contract, negative in both monolith and api-gateway via Chrome CDP MetaMask automation), real MetaMask SIWE tokens validated against stack JWT secret. All CW-01..16 PASS; TN-01, TN-02, TN-07, TN-08 PASS; TN-03..TN-06 BLOCKED because r35 did not collect `controls-*` artifacts (underlying constraint: candidate `d267ad44` freshness bound in `nft_gate.go`, fixed on subsequent `master` C2 commits without re-issuing a CI capsule; plan §10.10). Verifier `verifier-r35.json` overall exit 2 (`status: "BLOCKED", completeAcceptance: false`), 0 failures.
-- W3-09 material (README, resumes, project block, talk script, 13-unit study guide) is on master and tag `v1.0.7` is pushed. On 2026-11-18 the docs from `sg/w3-09-transport-docs-20261113` (media-fixture procedure, r8 decision, `skills/sepolia-wallet-round`) were merged; that branch's CI code changes (`b92aedc`, `7c53907`) were not adopted because master already solves the same problems differently (plan §C.3.3).
+- W3-09 material (README, resumes, project block, talk script, 13-unit study guide) and `VERSION`/`CHANGELOG.md` (`1.0.7`, `00b0445b`) were synced to the r35 pragmatic closeout (`429c8921`, `55455f3c`), followed by expired `docs/archive/` removal (`f0eedb58`) and architecture diagram/memory alignment (`8d8c49f1`). Deprecated `skills/remote-dev-machine/` and superseded templates were removed on 2026-12-04.
 - Candidates `160f1804`, `4f68c8bf` and object `f0025548` are not in the local repository; cite their CI run ids, not the SHAs.
 
 ## Operational rules learned
@@ -42,4 +42,4 @@ SG-00 through SG-15 base-path engineering and M6 AI materials are complete with 
 
 ## Next action
 
-Plan §10.10 owns the close-out. As of 2026-11-24: r35 round complete across Sepolia on-chain 6 transactions, 5-phase oracles, and 6/6 browser modes via Chrome CDP MetaMask automation. Full verification executed via `verify_web3_extension.py` -> `verifier-r35.json` (exit 2, `status: "BLOCKED", completeAcceptance: false`, 0 FAIL). Target parameters, authentic evidence, and boundary conclusions documented in `TRANSITION_PLAN.md` §10.10.
+Plan §10.10 closed pragmatically on candidate `d267ad44` + r35 (`429c8921`, `55455f3c`, `8d8c49f1`): 6 Sepolia transactions (`0.013431 ETH`), 5-phase dual-RPC oracles, and 6/6 browser modes across monolith and api-gateway verified via `verify_web3_extension.py` (`verifier-r35.json`, exit 2, `status: "BLOCKED", completeAcceptance: false`, 0 FAIL; `controls` / `TN-03`–`TN-06` remain `BLOCKED`). Sepolia containers are torn down and evidence preserved. No open action unless the owner opts to re-run CI for a C2+ capsule and collect `controls-*`.

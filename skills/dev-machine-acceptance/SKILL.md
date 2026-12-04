@@ -12,7 +12,6 @@ Use this skill when:
 - 在**本机**（macOS + Docker Desktop）搭 Docker 开发/自测/部署验收环境：见 §0.1。这是默认环境。
 - 有人问“这台机器够不够跑本服务”“机器配置够不够”。
 - 准备执行 `make verify-docker`、`make test-anvil`、`make contracts-test`、`make h5-demo-acceptance`、`make fullchain-deploy`。
-- 远程 `prod-srs` 的 Docker 环境已于 2026-10-23 清空，不再用于验收；历史流程仅保留在 `remote-dev-machine` 供查证。
 
 ## 0. 硬规则：Docker 是验收环境
 
@@ -29,38 +28,27 @@ StreamGate 的验收门禁是 **`make verify-docker` 的 stage** 或 **CI**。**
 
 ## 0.1 本机 Docker 开发/测试环境（Docker Desktop）
 
-### Quick reference (moved from CLAUDE.md)
-
-`docker-compose.fullchain.yml` is the local dev/test environment: 17 containers, every one healthchecked. `make fullchain-deploy` starts it; it needs the two Linux binaries the "quick" Dockerfiles `COPY` (the deploy script does not build them):
-
-```bash
-GOOS=linux GOARCH=$(go env GOARCH) CGO_ENABLED=0 go build -o deploy/docker/streamgate-linux ./cmd/monolith/streamgate
-GOOS=linux GOARCH=$(go env GOARCH) CGO_ENABLED=0 go build -o deploy/docker/api-gateway-linux ./cmd/microservices/api-gateway
-```
-
-| Host port | Service |
-|---|---|
-| 18080 / 19090 | monolith HTTP / gRPC |
-| 28080 | api-gateway |
-| 18000 / 18001 | h5-demo (monolith / gateway view) |
-| 18545 | Anvil — chain 31337, DemoNFT + ContentRegistry |
-| 15432 / 16379 / 19000-19001 / 14222 / 28500 | PostgreSQL / Redis / MinIO / NATS / Consul |
-
-`scripts/docker-deploy.sh` seeds the demo gating rule (`content_id='demo'`). A host-run acceptance needs `GRPC_TARGET=localhost:19090` — the script default `monolith:9090` only resolves inside the compose network.
-
-适用于 macOS/Windows 工作站：host 只做编辑与客户端，服务全部跑在 `docker-compose.fullchain.yml`（17 个容器，全部带 healthcheck）。
-
-前置：
-
-- Docker Desktop VM ≥ 8GB / 6 vCPU；8GB VM 上镜像构建必须串行，否则会 OOM（见 §1）。
-- host 客户端工具：`cast`、`ffmpeg`/`ffprobe`、`python3`、`curl`——`fullchain-test` 缺一即 FAIL。
-- `deploy/docker/{streamgate,api-gateway}-linux` 必须先构建；两个 quick Dockerfile 直接 COPY，部署脚本不会代建。
+`docker-compose.fullchain.yml` is the local dev/test environment: 17 containers, every one healthchecked. Useful across macOS/Windows/Linux workstations: host runs edits and clients, services run in Docker. `make fullchain-deploy` starts it; it needs the two Linux binaries the "quick" Dockerfiles `COPY` (the deploy script does not build them):
 
 ```bash
 GOOS=linux GOARCH=$(go env GOARCH) CGO_ENABLED=0 go build -o deploy/docker/streamgate-linux ./cmd/monolith/streamgate
 GOOS=linux GOARCH=$(go env GOARCH) CGO_ENABLED=0 go build -o deploy/docker/api-gateway-linux ./cmd/microservices/api-gateway
 make fullchain-deploy        # 或 docker compose -f docker-compose.fullchain.yml up -d
 ```
+
+前置：
+
+- Docker Desktop VM ≥ 8GB / 6 vCPU；8GB VM 上镜像构建必须串行，否则会 OOM（见 §1）。
+- host 客户端工具：`cast`、`ffmpeg`/`ffprobe`、`python3`、`curl`——`fullchain-test` 缺一即 FAIL。
+- `scripts/docker-deploy.sh` seeds the demo gating rule (`content_id='demo'`). A host-run acceptance needs `GRPC_TARGET=localhost:19090` — `monolith:9090` only resolves inside the compose network.
+
+| Host 端口 | Service |
+|---|---|
+| 18080 / 19090 | monolith HTTP / gRPC |
+| 28080 | api-gateway |
+| 18000 / 18001 | h5-demo (monolith / gateway view) |
+| 18545 | Anvil — chain 31337, DemoNFT + ContentRegistry |
+| 15432 / 16379 / 19000-19001 / 14222 / 28500 | PostgreSQL / Redis / MinIO / NATS / Consul |
 
 启动后先核对（全部 healthy 再谈验收）：
 
@@ -70,20 +58,10 @@ curl -fsS localhost:18080/health; curl -fsS localhost:28080/health
 curl -fsS -o /dev/null -w '%{http_code}\n' localhost:18000/demo/
 ```
 
-端口：
-
-| host 端口 | 服务 |
-| --- | --- |
-| 18080 / 19090 | monolith HTTP / gRPC |
-| 28080 | api-gateway |
-| 18000 / 18001 | h5-demo（monolith / gateway 视图） |
-| 18545 | Anvil 31337（DemoNFT + ContentRegistry） |
-| 15432 / 16379 / 19000-19001 / 14222 / 28500 | PG / Redis / MinIO / NATS / Consul |
-
 验收命令：
 
 ```bash
-VERIFY_STAGE=unit make verify-docker          # L2
+VERIFY_STAGE=unit make verify-docker               # L2
 GRPC_TARGET=localhost:19090 make fullchain-test   # 全链功能验收（按 RESULT 行计数）
 ```
 
@@ -118,17 +96,7 @@ GRPC_TARGET=localhost:19090 make fullchain-test   # 全链功能验收（按 RES
 
 - 本机 macOS + Docker Desktop 是默认验收环境；性能比较必须是同 VM、同平台、同协议、同预算与同后台容器集合，环境与负载快照随工件保存。相同后台容器不等于相同负载，结论必须保留共享宿主与跨架构边界。
 - 8GB VM 仅作定向功能验证，构建串行（§0.1）；完整门要求配置 16GiB / 8 vCPU，并控制构建并发。
-- 远程 `prod-srs` 的 Docker 已于 2026-10-23 清空，不再作为验收环境。
-
-### 本机实测（2026-10-23，Docker Desktop）
-
-```text
-宿主：10 vCPU / 16GiB / macOS，磁盘可用 485GB
-Docker VM：6 vCPU / 8GiB / overlayfs
-```
-
-结论：适合 `unit`、`chain`、`durability`、`ops`、`faults`、`media`、`recovery` 单 stage 与
-`fullchain-deploy` + `fullchain-test`；构建按服务串行。上述为旧 8GiB 快照；当前 16GiB / 8 vCPU VM 可按 desktop-local 执行完整门，须重新实测。
+- 远程 `prod-srs` 的 Docker 环境已于 2026-10-23 清空并停用。
 
 ## 2. 预检（只读）
 
@@ -139,62 +107,20 @@ bash skills/dev-machine-acceptance/scripts/preflight.sh
 或手工核对：
 
 ```bash
-nproc; free -h; df -h / /home
 docker version --format '{{.Server.Version}}'; docker compose version
 git --version; go version; forge --version; anvil --version; ffmpeg -version | head -1
 node --version; python3 --version
 git submodule status contracts/lib/forge-std contracts/lib/openzeppelin-contracts
-ss -tlnp | grep -E ':(8080|18000|5432|6379|9000|4222|8545|1926|1927|1937|8088|8089|9090)\b'
+lsof -nP -iTCP -sTCP:LISTEN | grep -E ':(18080|18000|18001|28080|15432|16379|19000|14222|18545|28500)\b'
 ```
 
-端口纪律：
+端口纪律（`docker-compose.fullchain.yml` 默认宿主机端口）：
 
 | 端口 | 归属 | 处理 |
 | --- | --- | --- |
-| 1926 / 1927 / 1937 / 8088 / 8089 / 9090 | SRS origin/edge/ingest/nginx | 跑全栈前先停 ABR（§3），不要停 nginx |
-| 8080 | StreamGate monolith | 冲突时改 config/端口 |
-| 18000 | h5-demo | 冲突时改 compose 端口 |
-| 5432 / 6379 / 9000 / 4222 / 8545 | PG / Redis / MinIO / NATS / Anvil | 确认 Docker 未占用或被别的栈占用 |
-
-## 3. 与 SRS ABR 共用 118 开发机（历史，2026-10-23 起不再使用）
-
-> **已停用：** `prod-srs` 上的 Docker 环境已清空，验收改在本机 Docker Desktop。
-> 本节仅保留为历史操作记录，不要在当前流程中执行。
-
-### 3.1 识别
-
-```bash
-ps -eo pid,ppid,pcpu,args | grep -E 'ffmpeg|objs/srs|abr_|rsrc|s0a' | grep -v grep
-cd /home/srs-abr/srs/trunk && bash prod_manage.sh status
-```
-
-### 3.2 停止（顺序）
-
-1. 备份 crontab：`crontab -l > /root/crontab.backup.$(date +%Y%m%d-%H%M%S)`
-2. 注释 ABR cron（用 awk 写临时文件再 `crontab file`；不要用 `crontab -l | sed ... | crontab -`）。
-3. 停 `abr_dev_stream.sh`（先父后子）。
-4. 停 `rsrc_supervisor.sh`，再停 `src_resilience_proxy.mjs`。
-5. `cd /home/srs-abr/srs/trunk && bash prod_manage.sh stop all`。
-6. 清残留：按 `/proc/<pid>/cmdline` 精确匹配 `b001` / `abrh` / `filter_complex` / `plubb` 的 ffmpeg，以及 `s0a_session_probe`。
-7. 验证：`prod_manage.sh status` 四项 STOPPED；1926/1927/8088/8089 释放；`uptime` 负载下降。
-
-一键脚本（默认 dry-run，`--yes` 执行）：
-
-```bash
-bash skills/dev-machine-acceptance/scripts/stop-srs-abr.sh
-bash skills/dev-machine-acceptance/scripts/stop-srs-abr.sh --yes
-```
-
-**不要停**：nginx、`srs.ingest.obs.conf`（1937）、产品 `srsmedia`。
-
-### 3.3 恢复
-
-```bash
-cd /home/srs-abr/srs/trunk
-bash prod_manage.sh start all
-bash full_chain_restart.sh
-crontab /root/crontab.backup.<ts>
-```
+| 18080 / 19090 / 28080 | StreamGate monolith HTTP/gRPC、api-gateway HTTP | 冲突时停止旧栈或调 compose 端口 |
+| 18000 / 18001 | h5-demo（monolith / gateway 视图） | 同上 |
+| 15432 / 16379 / 19000-19001 / 14222 / 18545 / 28500 | PG / Redis / MinIO / NATS / Anvil / Consul | 确认未被其他栈占用；不停止无关后台项目（如 `abr-*`） |
 
 ## 4. 验收分层
 
@@ -259,7 +185,6 @@ make test-ci                        # 60% coverage floor
 | 4C / 16G | 可以 | 可以 | 紧张 | 最低单 stage |
 | 8C / 16G | 推荐 | 推荐 | 可跑但慢 | 推荐 |
 | 8C / 32G | 推荐 | 推荐 | 推荐 | 完整验收 |
-| 12C / 31G 共享 118 | 可以 | 停 ABR 后可以 | 不建议 | 开发/单 stage，性能另找机器 |
 
 ## 8. 验收运行经验（Linux/Docker 实测，2026-10）
 
@@ -296,10 +221,8 @@ Preserve the scanned-archive/same-SHA contract; local all does not replace CI.
 
 - 不把 host `make test` / `go test` 当验收；不把 Mac 本机的 Go/Foundry 结果当验收（Docker 客户端流程见 §0.1）。
 - 不在 dirty tree 上跑 `VERIFY_STAGE=all`（脚本会拒绝，别绕过）。
-- 不将共享宿主上的 perf/release 数字写成独占 Linux 或生产容量；记录后台负载，不擅自停止其他项目。
+- 不将共享宿主上的 perf/release 数字写成独占 Linux 或生产容量；记录后台负载，不擅自停止其他项目容器。
 - 不在 8GB Docker VM 上并发构建全部镜像（会 OOM）；按 §0.1 串行构建。
-- 不用 `pkill -f srs` / `pkill -f ffmpeg` 宽匹配；用 §3 的脚本。
-- 不停 nginx、`srs.ingest.obs.conf`、产品 `srsmedia`。
 - 不手改 `.verify-artifacts` 或把 host 结果混进证据。
 
 ## Exit Criteria
@@ -307,5 +230,4 @@ Preserve the scanned-archive/same-SHA contract; local all does not replace CI.
 - 预检无 FAIL（WARN 列出）。
 - 目标 stage 全部 exit 0；日志在 `.verify-artifacts/logs/`。
 - 声称完整验收时：`VERIFY_STAGE=all` 在 clean candidate 上通过，且记录 SHA/CI run。
-- 若共用 118：ABR 已停止并验证端口/负载；验收后按约定恢复。
 - 报告写 `PASS` / `PASS WITH BOUNDARIES` / `BLOCKED`。

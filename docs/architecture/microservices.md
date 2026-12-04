@@ -3,7 +3,7 @@
 > **Date**: 2026-06-05
 > **Source**: Code analysis of `cmd/microservices/` and `pkg/plugins/`
 > **Status**: Single source of truth for microservice architecture
-> **Last verified against**: `master` branch (commit `96beacf`)
+> **Last verified against**: re-verified 2026-12-04 @ `master`
 
 This document describes the 9 microservices, their responsibilities, how they communicate, and why the api-gateway is unique. It supplements [ARCHITECTURE.md](../ARCHITECTURE.md) (dual deployment, C4 diagrams) and [microkernel.md](microkernel.md) (plugin system internals).
 
@@ -78,14 +78,14 @@ func main() {
 }
 ```
 
-This is ~76 lines of boilerplate per binary, ~530 lines total across the 7 standard services. The helper `core.RunMicroservice()` (`pkg/core/microservice.go:19-73`) would reduce each to ~5 lines, but no binary calls it.
+This is 99 lines per binary (~693 lines total across the 7 standard services). The helper `core.RunMicroservice()` (`pkg/core/microservice.go:19-73`) would reduce each to ~5 lines, but no binary calls it.
 
 ---
 
 ## 4. Per-Service Responsibilities
 
 ### auth
-Wallet sign-in service. Generates EIP-4361 SIWE challenges, verifies EIP-191/712 signatures, issues JWTs (HS256, 2h), and manages challenge replay protection. Entry: `pkg/service/auth_wallet.go`.
+Wallet sign-in service. Generates EIP-4361 SIWE challenges, classifies EOA vs ERC-1271 contract wallets at a pinned `safe` block, verifies EIP-191/712/1271/Solana ed25519 signatures, issues access JWTs (2h for EOA; ≤60s short leases with Redis proof-version/JTI/epoch CAS renewal and ≤2h absolute cap for contract wallets), and manages atomic challenge replay protection. Entry: `pkg/service/auth_wallet.go`, `pkg/service/auth_contract_wallet.go`, `pkg/storage/wallet_session.go`.
 
 ### cache
 Dedicated cache service. Provides distributed caching for NFT ownership results, manifest data, and other frequently accessed state. Backed by Redis.

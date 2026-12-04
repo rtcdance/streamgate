@@ -1,6 +1,6 @@
 # StreamGate Long-Term Memory
 
-> **Status:** active · **Created:** 2026-10-21 · **Last verified:** 2026-11-30 @ `f0eedb58` · **Owner:** project owner
+> **Status:** active · **Created:** 2026-10-21 · **Last verified:** 2026-12-04 @ `master` · **Owner:** project owner
 > **Scope:** durable recall for humans and AI agents working on this repository.
 
 ## What this is

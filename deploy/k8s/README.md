@@ -1,5 +1,7 @@
 # StreamGate Kubernetes Deployment
 
+> **Status:** Reference Kustomize manifests only — Kubernetes production deployment is not executed or verified in CI (`deploy.yml` stays dormant when no target is selected).
+
 Kustomize-based K8s deployment with base/overlays pattern.
 
 ## Structure
@@ -41,14 +43,14 @@ make k8s-status
 # Stream logs
 make k8s-logs
 
-# Teardown
-make k8s-down
+# Teardown (remove applied manifests)
+kubectl delete -k deploy/k8s/overlays/${K8S_OVERLAY:-dev}
 ```
 
 ## Deploy to Different Environments
 
 ```bash
-# Dev (default, reducd overlay
+# Dev (default, reduced overlay)
 K8S_OVERLAY=dev make k8s-up
 
 # Staging
@@ -63,7 +65,6 @@ K8S_OVERLAY=prod make k8s-up
 | Target | Description |
 |--------|-------------|
 | `k8s-up` | Apply secrets + deploy overlay |
-| `k8s-down` | Delete all overlay resources |
 | `k8s-status` | Show deployments, pods, services, HPA |
 | `k8s-logs` | Stream logs from all pods |
 | `k8s-verify` | Render + dry-run validate manifests |
@@ -77,7 +78,7 @@ K8S_OVERLAY=prod make k8s-up
 | Feature | dev | staging | prod |
 |---------|-----|---------|------|
 | Replicas | 1 per svc | 2-4 per svc | 3-10 per svc |
-| Reqautoscaling/v2K PA | min:1, max:3 | min:2, max:10 | min:3, max:20 |
+| HPA scaling | min:1, max:3 | min:2, max:10 | min:3, max:20 |
 | HPA | Disabled | Enabled | Enabled |
 | Ingress TLS | No | No | ✅ Let's Encrypt |
 | NetworkPolicy | No | No | ✅ Zero-trust |

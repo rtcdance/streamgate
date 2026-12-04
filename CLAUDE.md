@@ -19,8 +19,8 @@ NFT-gated streaming platform in Go. Core flow: **wallet sign-in → NFT ownershi
 Both are canonical at the repository root. `.claude/skills` and `.agents/skills` are
 pointers only; **do not add authoritative content there**. Update `memory/` when a
 durable decision, invariant, operational fact or status changes — protocol in
-`memory/README.md`. Acceptance: `dev-machine-acceptance`; remote execution:
-`remote-dev-machine`.
+`memory/README.md`. Acceptance: `dev-machine-acceptance`; Sepolia rounds:
+`sepolia-wallet-round`.
 
 ## Commands
 
@@ -190,8 +190,8 @@ Public (no JWT):
 Ops behind JWT (SG-14):
   GET  /circuit-breakers   GET /docs/openapi.yaml   (/debug/pprof/* only when debug + metrics token)
 
-Streaming group — chain [PlaybackTokenAuth, JWT, NFTGate]
-(routes.go: playbackAuth :106, streamGroup :125, JWT :128-129, NFTGate :380;
+Streaming group — chain [PlaybackTokenAuth, JWT, MediaRateLimit, NFTGate]
+(routes.go: playbackAuth :106, streamGroup :125, JWT :128-129, MediaRateLimit :145, NFTGate :380;
 streaming routes registered via RegisterStreamingSegmentRoute / RegisterStreamingRoutes :388-389):
   GET  /api/v1/streaming/:id/segment/:num     requires a validated playback_token — NOT public
   GET  /api/v1/streaming/:id/manifest.m3u8

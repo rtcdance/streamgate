@@ -11,25 +11,27 @@ cmd/
 │       └── main.go
 │
 ├── microservices/               # Microservice deployment (9 services)
-│   ├── api-gateway/             # API Gateway service (port 9090)
+│   ├── api-gateway/             # API Gateway (HTTP + gRPC, direct wiring)
 │   │   └── main.go
-│   ├── upload/                  # Upload/Storage service (port 9091)
+│   ├── upload/                  # Upload/Storage service
 │   │   └── main.go
-│   ├── transcoder/              # Transcoder service (port 9092, high-concurrency)
+│   ├── transcoder/              # Isolated FFmpeg worker (direct wiring, no JWT secret)
 │   │   └── main.go
-│   ├── streaming/               # Streaming/Playback service (port 9093)
+│   ├── streaming/               # Streaming/Playback service
 │   │   └── main.go
-│   ├── metadata/                # Metadata service (port 9005)
+│   ├── metadata/                # Metadata service
 │   │   └── main.go
-│   ├── cache/                   # Cache service (port 9006)
+│   ├── cache/                   # Cache service
 │   │   └── main.go
-│   ├── auth/                    # Auth service (port 9007)
+│   ├── auth/                    # Auth service
 │   │   └── main.go
-│   ├── worker/                  # Worker service (port 9008)
+│   ├── worker/                  # Worker service
 │   │   └── main.go
-│   └── monitor/                 # Monitor service (port 9009)
+│   └── monitor/                 # Monitor service
 │       └── main.go
 │
+├── migrate/                     # Standalone database migration CLI
+├── learn/                       # Interactive CLI learning tool (`make run-learn`)
 └── README.md                    # This file
 ```
 
@@ -258,157 +260,30 @@ make build-streaming
 ## Building All Binaries
 
 ```bash
-# Build all binaries
+# Build all 11 binaries (monolith + 9 microservices + cmd/learn)
 make build-all
-
-# Or manually:
-go build -o bin/streamgate ./cmd/monolith/streamgate
-go build -o bin/api-gateway ./cmd/microservices/api-gateway
-go build -o bin/transcoder ./cmd/microservices/transcoder
-go build -o bin/upload ./cmd/microservices/upload
-go build -o bin/streaming ./cmd/microservices/streaming
 ```
 
 ## Docker Deployment
 
-### Monolithic Mode
-
-```dockerfile
-FROM golang:1.26-alpine AS builder
-WORKDIR /app
-COPY . .
-RUN go build -o streamgate ./cmd/monolith/streamgate
-
-FROM alpine:latest
-COPY --from=builder /app/streamgate /app/
-ENTRYPOINT ["/app/streamgate"]
-```
+Multi-stage root `Dockerfile` and per-service definitions under `deploy/docker/Dockerfile.<service>` are orchestrated through `docker-compose.fullchain.yml` and Makefile helpers:
 
 ```bash
-docker build -f Dockerfile.monolith -t streamgate:monolith .
-docker run -p 8080:8080 streamgate:monolith
+# Monolith (7 containers)
+make deploy-monolith
+
+# Microservices (16 containers)
+make deploy-microservices
+
+# Full dual stack (17 containers)
+make fullchain-deploy
 ```
 
-### Microservice Mode
-
-```bash
-# Build individual service images
-docker build -f Dockerfile.api-gateway -t streamgate:api-gateway .
-docker build -f Dockerfile.transcoder -t streamgate:transcoder .
-docker build -f Dockerfile.upload -t streamgate:upload .
-docker build -f Dockerfile.streaming -t streamgate:streaming .
-
-# Run with docker-compose
-docker-compose -f docker-compose.microservices.yml up
-```
+Wait for healthy status with `./scripts/verify-deploy.sh`. See `DEPLOY.md` for prerequisites (including building `deploy/docker/{streamgate,api-gateway}-linux` before `make fullchain-deploy`).
 
 ## Kubernetes Deployment
 
-### Monolithic Deployment
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: streamgate-monolith
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: streamgate-monolith
-  template:
-    metadata:
-      labels:
-        app: streamgate-monolith
-    spec:
-      containers:
-      - name: streamgate
-        image: streamgate:monolith
-        ports:
-        - containerPort: 8080
-```
-
-### Microservice Deployment
-
-```yaml
-# API Gateway
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: streamgate-api-gateway
-spec:
-  replicas: 3
-  selector:
-    matchLabels:
-      app: streamgate-api-gateway
-  template:
-    metadata:
-      labels:
-        app: streamgate-api-gateway
-    spec:
-      containers:
-      - name: api-gateway
-        image: streamgate:api-gateway
-        ports:
-        - containerPort: 8080
-        - containerPort: 9090
-
----
-# Transcoder
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: streamgate-transcoder
-spec:
-  replicas: 3
-  selector:
-    matchLabels:
-      app: streamgate-transcoder
-  template:
-    metadata:
-      labels:
-        app: streamgate-transcoder
-    spec:
-      containers:
-      - name: transcoder
-        image: streamgate:transcoder
-        ports:
-        - containerPort: 9092
-        resources:
-          requests:
-            cpu: 4000m
-            memory: 4Gi
-          limits:
-            cpu: 8000m
-            memory: 8Gi
-
----
-# Horizontal Pod Autoscaler for Transcoder
-apiVersion: autoscaling/v2
-kind: HorizontalPodAutoscaler
-metadata:
-  name: streamgate-transcoder-hpa
-spec:
-  scaleTargetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: streamgate-transcoder
-  minReplicas: 2
-  maxReplicas: 16
-  metrics:
-  - type: Resource
-    resource:
-      name: cpu
-      target:
-        type: Utilization
-        averageUtilization: 70
-  - type: Resource
-    resource:
-      name: memory
-      target:
-        type: Utilization
-        averageUtilization: 80
-```
+Reference Kustomize overlays live under `deploy/k8s/` (base + `overlays/{dev,staging,prod}`), targeting the microservice deployments and an optional monolith manifest; see `deploy/k8s/README.md` for Makefile targets (`make k8s-verify`, `make k8s-status`). Production Kubernetes deployment is unverified.
 
 ## Configuration
 
@@ -504,14 +379,14 @@ curl http://localhost:8080/api/v1/health
 ### Local Microservices (Docker Compose)
 
 ```bash
-# Start all services
-docker-compose up
+# Start full dual stack with Docker Compose
+docker compose -f docker-compose.fullchain.yml up -d
 
 # Check logs
-docker-compose logs -f transcoder
+docker compose -f docker-compose.fullchain.yml logs -f transcoder
 
 # Scale transcoder
-docker-compose up -d --scale transcoder=3
+docker compose -f docker-compose.fullchain.yml up -d --scale transcoder=3
 ```
 
 ### Production Deployment (Kubernetes)

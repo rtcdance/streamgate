@@ -1,6 +1,6 @@
 # 20 — Security Invariants
 
-> **Type:** invariants · **Last verified:** 2026-11-30 @ `f0eedb58`
+> **Type:** invariants · **Last verified:** 2026-12-04 @ `master`
 > These are not preferences. Breaking one is a release blocker.
 
 ## The invariants
@@ -20,6 +20,7 @@
 | S11 | Classify a wallet on its server-selected chain at one safe anchor before EOA recovery; contract signatures remain opaque and strict ERC-1271 ABI/magic checks never fall back to EOA | `pkg/web3/signature/account.go`, `eip1271.go` | an owner signature is not the contract's identity or policy |
 | S12 | A contract session carries a server proof, chain, kind, absolute lifetime and short lease; missing metadata never becomes legacy EOA; renewal atomically consumes JTI/version against the current epoch | `auth_contract_wallet.go`, `storage/wallet_session.go`, `access_policy.go` | refresh and stale verification results must not resurrect revoked authority |
 | S13 | A contract-wallet capability expires no later than the credential presented for issuance and only evaluates that identity's chain | `playback_authz.go`, `auth_contract_wallet.go`, HTTP/gRPC bindings | a later refresh or same-address asset on another chain cannot extend an old grant |
+| S14 | Restore epoch invalidates all outstanding access, refresh and playback tokens across HTTP/gRPC, and ops endpoints are isolated behind JWT / `STREAMGATE_METRICS_TOKEN` (`/docs` debug-only) | `RestoreEpochValidator` (`pkg/gateway/routes.go:70,222-322`), `metricsTokenAuth` | database recovery revokes prior sessions; internal state cannot leak unauthenticated |
 
 ## Gate decision matrix
 

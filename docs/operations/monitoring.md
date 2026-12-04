@@ -3,7 +3,7 @@
 > **Date**: 2026-06-05
 > **Source**: Code analysis of `pkg/monitoring/`, `pkg/gateway/`, scripts, and compose files
 > **Status**: Single source of truth for monitoring and observability
-> **Last verified against**: `master` branch (commit `96beacf`)
+> **Last verified against**: re-verified 2026-12-04 @ `master`
 
 This document describes what monitoring infrastructure is currently deployed, what is missing, and how to verify system health. Master context: [ARCHITECTURE.md](../ARCHITECTURE.md#observability).
 
@@ -51,7 +51,7 @@ The per-service servers expose all 4 standard endpoints; the api-gateway Gin rou
 | `/health` | `pkg/gateway/routes.go:222` | Returns 200 if the process is running. No dependency checks. |
 | `/ready` | Same file | Returns 200 if all dependencies (DB, Redis, MinIO, NATS, chain RPC) are reachable. Returns 503 otherwise. |
 | `/health/live` | `pkg/plugins/*/server.go` (per-service mux); the kernel probes it | Liveness probe. Returns 200 if the process loop is healthy. |
-| `/metrics` | Same file | Prometheus text format via `promhttp.Handler()`. Exposes Go runtime metrics + custom RED metrics. |
+| `/metrics` | `routes.go:233,272` | Prometheus text format via `promhttp.Handler()`. Protected by optional `STREAMGATE_METRICS_TOKEN` bearer gate (`metricsTokenAuth()`); exposes Go runtime metrics + custom RED & domain metrics. |
 
 The nginx configuration at `deploy/nginx/` proxies `/metrics` to prevent direct exposure of the Go metrics endpoint and to add basic auth if configured.
 
@@ -59,16 +59,29 @@ The nginx configuration at `deploy/nginx/` proxies `/metrics` to prevent direct 
 
 ## 3. What /metrics Exposes
 
-`pkg/monitoring/` defines custom Prometheus metrics:
+`pkg/monitoring/metrics.go` defines custom Prometheus metrics:
 
 | Metric | Type | Labels |
 |---|---|---|
-| `http_requests_total` | Counter | method, route, status |
-| `service_request_duration_seconds` | Histogram | service_name |
-| `nft_verification_requests_total` | Counter | chain_id, result |
-| `transcoding_tasks_total` | Counter | profile, status |
-| `transcoding_task_duration_seconds` | Histogram | profile |
-| `cache_hits_total` / `cache_misses_total` | Counter | cache_name |
+| `streamgate_service_requests_total` | Counter | service, method, status |
+| `streamgate_service_latency_ms` | Histogram | service, operation |
+| `streamgate_gate_decisions_total` | Counter | result, reason, chain_id |
+| `streamgate_streaming_viewers_active` | Gauge | — |
+| `streamgate_streaming_manifests_total` | Counter | — |
+| `streamgate_streaming_segments_total` | Counter | content_id, quality |
+| `streamgate_streaming_cache_hits_total` | Counter | cache_type, result |
+| `streamgate_streaming_download_seconds` | Histogram | quality |
+| `streamgate_media_bytes_total` | Counter | content_id, media_type |
+| `streamgate_media_ttfb_seconds` | Histogram | — |
+| `streamgate_transcoding_queue_depth` | Gauge | — |
+| `streamgate_transcoding_workers_active` | Gauge | — |
+| `streamgate_transcoding_tasks_total` | Counter | profile, status |
+| `streamgate_transcoding_duration_seconds` | Histogram | profile |
+| `streamgate_transcoding_rtf` | Histogram | profile |
+| `streamgate_queue_message_age_seconds` / `streamgate_queue_attempts_total` | Histogram / Counter | queue metrics |
+| `streamgate_auth_operations_total` | Counter | method, result |
+| `streamgate_event_indexer_events_total` / `reorgs_total` / `current_block` / `index_duration_seconds` | Counter / Gauge / Histogram | chain indexer metrics |
+| `streamgate_plugin_operations_total` / `plugin_gauge` / `plugin_duration_seconds` | Counter / Gauge / Histogram | plugin lifecycle metrics |
 
 Plus standard Go runtime metrics (`go_memstats_*`, `go_goroutines`, etc.) and process metrics (`process_cpu_seconds_total`, `process_resident_memory_bytes`).
 
@@ -199,7 +212,7 @@ The dashboard JSON files were previously in `deploy/grafana/dashboards/` and can
 
 ### Jaeger re-addition
 
-OpenTelemetry tracing is still wired in code (`pkg/gateway/gateway.go:91` calls `provideOTelTracing()`). The Jaeger collector and agent were removed from compose but the exporter code expects `JAEGER_AGENT_HOST` and `JAEGER_AGENT_PORT` env vars to be set.
+OpenTelemetry tracing is still wired in code (`pkg/gateway/gateway.go:141` calls `provideOTelTracing()`). The Jaeger collector and agent were removed from compose but the exporter code reads OpenTelemetry exporter env vars when enabled.
 
 ---
 

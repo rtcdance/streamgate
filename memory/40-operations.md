@@ -1,6 +1,6 @@
 # 40 — Operations
 
-> **Type:** operations · **Last verified:** 2026-11-30 @ `f0eedb58`
+> **Type:** operations · **Last verified:** 2026-12-04 @ `master`
 > Full command list: `CLAUDE.md`. This is the recall layer: what matters and what bites.
 
 ## Environment
@@ -39,7 +39,7 @@ Rungs 0–1 are pre-checks. Evidence is a CI run id or a commit hash, never a ho
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `fullchain-deploy` says `deploy/docker/streamgate-linux: not found` | quick Dockerfiles `COPY` prebuilt binaries | build the two Linux binaries first |
+| `fullchain-deploy` says `deploy/docker/streamgate-linux: not found` | quick Dockerfiles `COPY` prebuilt binaries | build the two Linux binaries first (`rm -f deploy/docker/*-linux` before `make verify-docker`, since prebuild rejects leftover host binaries) |
 | The gRPC checks fail with `exit status 1` | default `GRPC_TARGET=monolith:9090` is compose-internal | `GRPC_TARGET=localhost:19090 make fullchain-test` |
 | Image build fails fetching github.com | Dockerfile defaults `GOPROXY=direct` | `VERIFY_GOPROXY=https://goproxy.cn,direct make verify-docker` |
 | Build stalls or OOMs on an 8GB Docker VM | six or more parallel `go build -a` | build services serially, one `docker compose build` at a time |
@@ -50,6 +50,7 @@ Rungs 0–1 are pre-checks. Evidence is a CI run id or a commit hash, never a ho
 | Public Sepolia manifests 503 for a real holder: `NFT quantity evidence exceeded its freshness bound` (2026-11-10) | one gate read is ~4 serial RPCs, two of them full block headers (~15 KB each), inside the fixed 5 s evidence bound; from the CN dev host, header calls take ~1 s with multi-second tails on every free provider whose `safe` is honest | needs a low-latency RPC path or a keyed provider; never loosen the bound. Note that the public-controls collector treats a single gRPC `Unavailable` as fatal |
 | Sepolia 503 rate drops to ~0 with VPN (2026-11-10) | CN exit: monolith manifest 503 at 4～14% over 11 min. SG exit (VPN): 1/165 (5 min), then 0 over ~11 min | VPN to a low-latency region (Singapore worked) resolves the network bottleneck without changing RPC endpoints or code |
 | Round 7 RPC pair (2026-11-11) | publicnode (primary) + thirdweb (fallback). Both: honest consensus safe (head−safe ≥55), no eth_call rate limits, free tier, block header p50 ~1s. Tenderly removed (dishonest safe = head−2). VPN+publicnode: header p50 ~0.4s, manifest 503=0 | this pair passed network preflight with lowercase address B and supports the full W3-08 TN matrix |
+| Round 35 RPC pair & rate limiting (2026-11-24) | `sepolia.gateway.tenderly.co` (primary) + `rpc.sepolia.ethpandaops.io` (fallback); ethpandaops enforces strict rate limits and Cloudflare blocks default Python User-Agent (`403`) | run `verify_web3_extension.py` single-threaded without concurrent RPC jobs (`network_preflight.py` sends `User-Agent: StreamGate-readonly-preflight/1.0`) |
 
 ## Evidence discipline
 

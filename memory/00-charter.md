@@ -1,10 +1,10 @@
 # 00 — Charter
 
-> **Type:** identity · **Last verified:** 2026-11-30 @ `f0eedb58`
+> **Type:** identity · **Last verified:** 2026-12-04 @ `master`
 
 ## What StreamGate is
 
-A Go platform that gates video playback on on-chain NFT ownership:
+A Go platform (`go 1.26.0`) that gates video playback on on-chain NFT ownership, with optional durable `ContentRegistry` attestation (`pkg/service/registry/`):
 
 ```
 wallet sign-in (EOA, or ERC-1271 contract wallet)
@@ -45,7 +45,7 @@ most trade-offs:
 
 | Non-goal | Why |
 |---|---|
-| ERC-4337 / account abstraction | `pkg/web3/account_abstraction.go` is unused; it is not a proof point. ERC-1271 contract-wallet **sign-in** (W3) is in scope and implemented — the two are different things |
+| ERC-4337 / account abstraction | `pkg/web3/account_abstraction.go` is unused; it is not a proof point. ERC-1271 contract-wallet **sign-in** (W3) is in scope and implemented — ERC-4337, ERC-6492, EIP-7702 and arbitrary Safe compatibility are out of scope |
 | IPFS / decentralized storage | the upload path is MinIO/S3; decentralization is not claimed |
 | P2P networking or token economics | the platform is centralized by design |
 | Production capacity claims | only fixed-budget local measurements exist |

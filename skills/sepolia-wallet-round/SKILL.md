@@ -101,6 +101,12 @@ Order that satisfies the oracle, the browser phases and controls at once:
 - ethpandaops `safe` can lag 10–20 min: manifest/oracle BLOCKED there is a wait, not a failure.
 - Docker Desktop egress to Sepolia has dropped mid-round (`*url.Error` on both endpoints, r32): check it before each irreversible transfer.
 
+## Lessons from round r35 (2026-11-24, `d267ad44` pragmatic closeout)
+
+- `media_fixture.py` unwraps nested `{"content": {"status": ...}}` responses from `GET /api/v1/content/:id` (`ed6903e7`); keep the fix when polling content readiness.
+- Rate-limited fallback RPCs (e.g. `rpc.sepolia.ethpandaops.io`) return `403` to Python's default User-Agent and fail under concurrent load; `network_preflight.py` sends `User-Agent: StreamGate-readonly-preflight/1.0`, and `verify_web3_extension.py` must run single-threaded with no competing RPC processes.
+- Candidate `d267ad44` hits `nft_gate.go`'s 5s evidence freshness bound under slow RPC polling during `controls`; in r35 this left `controls-*` uncollected (`public-controls-*` / `TN-03`–`TN-06` `BLOCKED`, exit 2, 0 FAIL). Closing `controls` requires running a round against a C2+ CI capsule containing the freshness fix.
+
 ## Stop rules
 
 - The same failure twice → stop and diagnose; do not retry blindly.

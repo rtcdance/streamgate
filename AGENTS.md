@@ -35,16 +35,16 @@ streamgate/
 ├── pkg/
 │   ├── core/           # Microkernel, GenericPlugin, RunMicroservice, config, event bus, logger
 │   ├── plugins/        # 9 plugin implementations (api, auth, cache, metadata, monitor, streaming, transcoder, upload, worker)
-│   ├── service/        # Business logic layer; subpackages content/, transcoding/, streamingsvc/, gating/, upload/, category/
+│   ├── service/        # Business logic layer; subpackages category/, content/, gating/, playbackstats/, registry/, serviceerrors/, sigchain/, streamingsvc/, transcoding/, upload/
 │   ├── web3/           # Blockchain: signature, nft/, contract/, solana/, tx/, reorg, gas, event/
 │   ├── gateway/        # REST API handlers (auth, category, content, gating_rule, NFT, playback_stats, streaming, transcode, upload, web3)
 │   ├── middleware/     # HTTP middleware: auth, cors, circuitbreaker, ratelimit, nft_gate, tracing
-│   ├── models/         # Data models (Content, NFT, User, Task, Transaction, Transcoding)
+│   ├── models/         # Data models (audit_log, category, content, gating_rule, nft, playback_stats, task, transaction, transcoding, user)
 │   ├── storage/        # Storage layer: PostgreSQL, Redis, MinIO, S3, NATS, cache
 │   ├── resilience/     # Circuit breaker (gobreaker-backed), retry helpers
 │   ├── monitoring/     # Prometheus metrics, alerts, OTEL tracing
 │   └── api/            # protobuf-generated gRPC stubs
-├── config/             # Multi-env configs (dev, test, prod)
+├── config/             # Multi-env configs (config.yaml, config.{dev,test,prod}.yaml, config.w3sepolia*.yaml, alerts/, prometheus/loki)
 ├── deploy/             # Docker + K8s deployment manifests
 ├── migrations/         # SQL schema migrations
 ├── test/               # unit, integration, e2e, benchmark, performance, security
@@ -71,7 +71,7 @@ streamgate/
 
 ## CONVENTIONS (THIS PROJECT)
 
-- **Plugin Architecture**: `pkg/core/` provides microkernel, GenericPlugin, and RunMicroservice; plugins at `pkg/plugins/` are 20-line wrappers delegating to server structs + `pkg/service/`
+- **Plugin Architecture**: `pkg/core/` provides microkernel, GenericPlugin, and RunMicroservice; plugins at `pkg/plugins/` wrap server structs + `pkg/service/` (`auth` is an 18-line GenericPlugin, 7 plugins are 98-103 line manual structs, and `api` uses custom `gateway.go` wiring)
 - **Dual deployment**: Monolith runs API Gateway plugin in-process (dev); microservices run individual plugins standalone (prod)
 - **Service naming**: Lowercase with dashes (api-gateway, transcoder)
 - **Code generation**: `go generate ./...` for mocks (uber/mock)

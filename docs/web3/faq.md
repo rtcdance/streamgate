@@ -20,21 +20,21 @@ Analogy:
 3. **Gas fees**: Every operation costs money, poor user experience
 4. **Privacy**: On-chain data is public, unsuitable for private content
 
-**Best Practice**:
-- Permission control: On-chain (NFT ownership)
-- Content storage: Off-chain (MinIO/IPFS)
-- Access verification: Off-chain (fast response)
+**Best Practice (in StreamGate)**:
+- Permission control: On-chain (NFT ownership + optional ERC-1271 contract-wallet sign-in)
+- Content storage: Off-chain (MinIO / S3 — IPFS is not wired and is out of scope)
+- Access verification: Off-chain API gateway + fail-closed `NFTGateMiddleware` (verified against `safe`/`finalized` RPC reads)
 
 ### Q3: What is Gas fee? Does my project need to pay it?
 **A**: 
 - **Gas fee**: Cost of executing operations on blockchain
-- **Read-only operations**: No gas needed (like querying NFT balance)
-- **Write operations**: Gas required (like transfers, minting NFT)
+- **Read-only operations**: No gas needed (like querying NFT balance or `isValidSignature`)
+- **Write operations**: Gas required (like transfers, minting NFT, or content attestation)
 
 **Your project**:
-- ✅ Only performs read-only operations (query NFT)
-- ✅ No gas payment needed
-- ✅ No private key management needed
+- ✅ Playback verification & gating perform read-only `eth_call` queries (no gas, no viewer keys)
+- ✅ Optional `ContentRegistry` attestation (`pkg/service/registry/`) uses a dedicated platform publisher outbox when configured
+- ✅ Sepolia W3 tests broadcast user-signed MetaMask transactions from the browser (tooling never holds keys or signs)
 
 ### Q4: What's the difference between mainnet and testnet?
 **A**:
@@ -64,39 +64,24 @@ Analogy:
 ## 🔧 Technical Questions
 
 ### Q6: How to verify user actually owns a wallet address?
-**A**: Through signature verification:
+**A**: Through signature verification (EOA or ERC-1271 contract wallet):
 
 ```
-1. Backend generates random nonce
-2. User signs nonce with private key
-3. Backend verifies signature with public key
-4. Verification passes = User owns that address
+1. Backend generates a random single-use nonce and EIP-4361 SIWE message
+2. User signs the challenge with their wallet (EOA personal_sign / EIP-712, or controller A signing for contract wallet C)
+3. Server reads account code on the configured chain at one pinned safe block:
+   - No code → secp256k1 / Solana ed25519 signature recovery
+   - Deployed contract → strict ERC-1271 isValidSignature(bytes32,bytes) ABI & magic-value check (never falls back to EOA)
 ```
 
 **Key**: Private key never leaves user's device!
 
 ### Q7: How to prevent signature replay attacks?
-**A**: Triple protection:
+**A**: Single-use atomic challenge consumption (`pkg/storage/redis_challenge.go` / `pkg/service/auth_wallet.go`):
 
-1. **Nonce**: Generate new random number each login
-2. **Timestamp**: Include timestamp in signed message
-3. **One-time use**: Delete nonce immediately after use
-
-```go
-// Signature message format
-message := fmt.Sprintf(
-    "Sign this to login:\nNonce: %s\nTimestamp: %d",
-    nonce, time.Now().Unix()
-)
-
-// Verify on verification
-if time.Since(timestamp) > 5*time.Minute {
-    return errors.New("signature expired")
-}
-if redis.Exists("nonce:"+nonce) {
-    return errors.New("nonce already used")
-}
-```
+1. **Nonce & Expiry**: Generate a random 16-byte nonce valid for 5 minutes bound to domain, URI, chain, and wallet
+2. **Atomic Consume**: Mark/delete the challenge atomically inside a Redis Lua script (or `sync.Map.LoadOrStore` in memory) — never `Exists` then `Del` (TOCTOU)
+3. **Contract-wallet session leases**: ERC-1271 sessions keep access leases ≤60s and compare `epoch` / `JTI` / `proof_version` atomically via Redis CAS on refresh
 
 ### Q8: What's the difference between ERC-721 and ERC-1155?
 **A**:
@@ -200,22 +185,16 @@ const INFURA_KEY = "abc123"  // Hardcoded
 
 ✅ **Right way**:
 ```go
-// 1. Use environment variables
-apiKey := os.Getenv("INFURA_API_KEY")
-
-// 2. Use config file (don't commit to Git)
-// config.yaml
-infura:
-  api_key: ${INFURA_API_KEY}
-
-// 3. Use secret management service
-// AWS Secrets Manager, HashiCorp Vault
+// 1. Use environment variables (config/config.yaml is committed with empty secret placeholders)
+// Export runtime secrets via .env (gitignored) or compose / orchestrator secrets:
+//   AUTH_JWT_SECRET / STREAMGATE_JWT_SECRET
+//   WEB3_ETHEREUM_RPC / SEPOLIA_RPC_URL / SEPOLIA_RPC_FALLBACK_URL
 ```
 
 **.gitignore**:
 ```
-config.yaml
 .env
+.env.*
 *.key
 ```
 
