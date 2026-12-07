@@ -27,7 +27,7 @@ require (
 
 	// Additional dependencies for microservices
 	google.golang.org/grpc v1.83.2
-	google.golang.org/protobuf v1.36.11
+	google.golang.org/protobuf v1.36.12
 )
 
 require (
